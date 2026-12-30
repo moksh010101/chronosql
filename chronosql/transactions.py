@@ -43,3 +43,12 @@ class TransactionManager:
         self.savepoints.clear()
         self.active = True
         self.dirty = False
+
+
+    def commit(self) -> None:
+        if not self.active:
+            raise TransactionError("No active transaction to commit")
+        self.active = False
+        self.base_snapshot = None
+        self.savepoints.clear()
+        self.dirty = False
