@@ -221,3 +221,20 @@ class Table:
         for idata in data.get("indexes", []):
             table.create_index(idata["name"], idata["column"], unique=bool(idata["unique"]))
         return table
+
+
+def save_database_snapshot(path: str | Path, tables: dict[str, Table]) -> None:
+    """Persist all tables atomically via temp file + os.replace."""
+    target = Path(path)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    tmp = target.with_suffix(target.suffix + ".tmp")
+    payload = {"version": 1, "tables": {name: tbl.snapshot() for name, tbl in tables.items()}}
+    tmp.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+    os.replace(tmp, target)
+
+
+def load_database_snapshot(path: str | Path) -> dict[str, Table]:
+    """Load tables from an atomic JSON snapshot file."""
+    target = Path(path)
+    data = json.loads(target.read_text(encoding="utf-8"))
+    return {name: Table.from_snapshot(tdata) for name, tdata in data.get("tables", {}).items()}
