@@ -115,3 +115,8 @@ def compute_aggregate(name: str, values: list[Any], *, distinct: bool = False) -
     if upper == "GROUP_CONCAT":
         return ",".join(str(v) for v in non_null)
     raise ExecutionError(f"Unknown aggregate function: {name}")
+
+
+def is_aggregate(name: str) -> bool:
+    """Return True if name is a built-in SQL aggregate function."""
+    return name.upper() in AGGREGATE_FUNCTIONS
