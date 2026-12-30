@@ -95,3 +95,14 @@ def build_select_plan(stmt: SelectStmt, tables: dict[str, Table]) -> QueryPlan:
     if stmt.limit is not None or stmt.offset:
         pipeline.append(f"LIMIT {stmt.limit} OFFSET {stmt.offset}")
     return QueryPlan(table=stmt.source.name, scan_type=scan, estimated_rows=est, index_hint=hint, pipeline=pipeline)
+
+
+def format_plan(plan: QueryPlan) -> list[str]:
+    """Format a QueryPlan into human-readable EXPLAIN output lines."""
+    lines = [
+        f"Table: {plan.table}",
+        f"Access: {plan.scan_type} (est. rows: {plan.estimated_rows})",
+    ]
+    for step_idx, node in enumerate(plan.pipeline, start=1):
+        lines.append(f"  {step_idx}. {node}")
+    return lines
