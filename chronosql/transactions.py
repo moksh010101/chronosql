@@ -70,3 +70,22 @@ class TransactionManager:
                 self.savepoints = self.savepoints[: i + 1]
                 return
         raise TransactionError(f"Unknown savepoint: {savepoint_name}")
+
+
+    def savepoint(self, name: str, tables: dict[str, Table]) -> None:
+        if not self.active:
+            raise TransactionError("Cannot create savepoint outside a transaction")
+        self.savepoints.append(Savepoint(name=name, snapshot=self._capture(tables)))
+
+    def release(self, name: str) -> None:
+        if not self.active:
+            raise TransactionError("No active transaction")
+        for i in range(len(self.savepoints) - 1, -1, -1):
+            if self.savepoints[i].name.lower() == name.lower():
+                self.savepoints = self.savepoints[:i]
+                return
+        raise TransactionError(f"Unknown savepoint: {name}")
+
+    def mark_dirty(self) -> None:
+        if self.active:
+            self.dirty = True
