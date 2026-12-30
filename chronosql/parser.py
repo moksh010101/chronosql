@@ -139,3 +139,43 @@ class Parser:
             right = self._parse_select()
             left = SetOpStmt(op=op, left=left, right=right, all_rows=all_rows)
         return left
+
+
+    def _parse_select(self) -> SelectStmt:
+        self._expect_kw("SELECT")
+        distinct = bool(self._match_kw("DISTINCT"))
+        items = self._parse_select_items()
+        source = None
+        joins: list[JoinClause] = []
+        if self._match_kw("FROM"):
+            source = self._parse_table_ref()
+            while self._cur().is_keyword("JOIN", "INNER", "LEFT", "RIGHT", "FULL", "CROSS"):
+                joins.append(self._parse_join())
+        where = self.parse_expr() if self._match_kw("WHERE") else None
+        group_by: tuple[Expr, ...] = ()
+        if self._match_kw("GROUP"):
+            self._expect_kw("BY")
+            gexprs = [self.parse_expr()]
+            while self._match_type(TokenType.COMMA):
+                gexprs.append(self.parse_expr())
+            group_by = tuple(gexprs)
+        having = self.parse_expr() if self._match_kw("HAVING") else None
+        order_by = self._parse_order_by() if self._match_kw("ORDER") else ()
+        limit = None
+        offset = 0
+        if self._match_kw("LIMIT"):
+            limit = int(self._expect_type(TokenType.INT, "integer").value)
+        if self._match_kw("OFFSET"):
+            offset = int(self._expect_type(TokenType.INT, "integer").value)
+        return SelectStmt(
+            items=items,
+            distinct=distinct,
+            source=source,
+            joins=tuple(joins),
+            where=where,
+            group_by=group_by,
+            having=having,
+            order_by=order_by,
+            limit=limit,
+            offset=offset,
+        )
