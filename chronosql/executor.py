@@ -256,3 +256,31 @@ class Executor:
             cols = [_expr_label(it, i) for i, it in enumerate(items)]
             out = [tuple(self._eval(it.expr, r) for it in items) for r in rows]
         return QueryResult(columns=cols, rows=out, rowcount=len(out))
+
+
+    @staticmethod
+    def _row_env(alias: str, row: dict[str, Any]) -> dict[str, Any]:
+        env = dict(row)
+        for k, v in row.items():
+            env[f"{alias}.{k}"] = v
+        return env
+
+    def _scan_table_ref(self, ref_name: str, alias: str, where: Expr | None, subquery: SelectStmt | None) -> tuple[list[str], list[dict[str, Any]]]:
+        if subquery is not None:
+            res = self._exec_select(subquery)
+            envs = [self._row_env(alias, dict(zip(res.columns, r))) for r in res.rows]
+            return res.columns, envs
+        tbl = self._get_table(ref_name)
+        hint = pick_index_hint(tbl, where)
+        if hint is not None:
+            idx = tbl.indexes[hint.index_name]
+            rids = idx.lookup_eq(hint.low) if hint.kind == "eq" else idx.lookup_range(
+                low=hint.low,
+                low_inclusive=hint.low_inclusive,
+                high=hint.high,
+                high_inclusive=hint.high_inclusive,
+            )
+            envs = [self._row_env(alias, tbl.rows[rid]) for rid in rids if rid in tbl.rows]
+        else:
+            envs = [self._row_env(alias, row) for row in tbl.rows.values()]
+        return tbl.schema.column_names(), envs
