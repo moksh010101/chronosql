@@ -71,3 +71,26 @@ class SortedIndex:
         if idx < len(self._keys) and self._keys[idx] == key:
             return sorted(self._rows[idx])
         return []
+
+
+    def lookup_range(
+        self,
+        *,
+        low: Any = None,
+        low_inclusive: bool = True,
+        high: Any = None,
+        high_inclusive: bool = True,
+    ) -> list[int]:
+        self._range_scans += 1
+        start = 0
+        if low is not None:
+            lk = sort_key(low)
+            start = bisect.bisect_left(self._keys, lk) if low_inclusive else bisect.bisect_right(self._keys, lk)
+        end = len(self._keys)
+        if high is not None:
+            hk = sort_key(high)
+            end = bisect.bisect_right(self._keys, hk) if high_inclusive else bisect.bisect_left(self._keys, hk)
+        out: list[int] = []
+        for i in range(start, end):
+            out.extend(self._rows[i])
+        return sorted(out)
