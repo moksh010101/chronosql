@@ -45,3 +45,15 @@ class SchemaError(ChronoSQLError):
 
 class ConstraintError(ChronoSQLError):
     """Raised when PRIMARY KEY, UNIQUE, NOT NULL, or CHECK constraints fail."""
+
+
+class ExecutionError(ChronoSQLError):
+    """Raised during query execution failures."""
+
+
+class TransactionError(ChronoSQLError):
+    """Raised on invalid transaction or savepoint transitions."""
+
+
+class SQLTypeError(ChronoSQLError):
+    """Raised on incompatible SQL types or coercion failures."""
