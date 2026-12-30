@@ -12,3 +12,17 @@ from .executor import QueryResult
 
 def _cell(val: Any) -> str:
     return "NULL" if val is None else str(val)
+
+
+def format_table(result: QueryResult) -> str:
+    if not result.columns:
+        return result.message or "(ok)"
+    widths = [len(c) for c in result.columns]
+    str_rows = [[_cell(v) for v in r] for r in result.rows]
+    for r in str_rows:
+        for i, cell in enumerate(r):
+            widths[i] = max(widths[i], len(cell))
+    sep = "+-" + "-+-".join("-" * w for w in widths) + "-+"
+    hdr = "| " + " | ".join(c.ljust(widths[i]) for i, c in enumerate(result.columns)) + " |"
+    body = ["| " + " | ".join(r[i].ljust(widths[i]) for i in range(len(widths))) + " |" for r in str_rows]
+    return "\n".join([sep, hdr, sep, *body, sep])
