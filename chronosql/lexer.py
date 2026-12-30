@@ -207,3 +207,30 @@ class Lexer:
         if kind is None:
             raise LexError(f"Unexpected character: {ch!r}", pos=start, sql=self.sql)
         return Token(kind, ch, ch, start)
+
+
+    def tokenize(self) -> list[Token]:
+        tokens: list[Token] = []
+        while True:
+            self._skip_ws_and_comments()
+            if self.idx >= self.n:
+                tokens.append(Token(TokenType.EOF, None, "", self._pos()))
+                return tokens
+            ch = self._peek()
+            if ch == "'":
+                tokens.append(self._read_string(ch))
+            elif ch in ('"', "`"):
+                tokens.append(self._read_quoted_ident(ch))
+            elif ch.isdigit():
+                tokens.append(self._read_number())
+            elif ch.isalpha() or ch == "_":
+                tokens.append(self._read_word())
+            elif ch in ("?", ":"):
+                tokens.append(self._read_param())
+            else:
+                tokens.append(self._read_symbol())
+
+
+def tokenize(sql: str) -> list[Token]:
+    """Convenience helper converting SQL text into positioned Tokens."""
+    return Lexer(sql).tokenize()
