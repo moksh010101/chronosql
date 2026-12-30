@@ -37,3 +37,11 @@ class LexError(ChronoSQLError):
 
 class ParseError(ChronoSQLError):
     """Raised on SQL syntax errors."""
+
+
+class SchemaError(ChronoSQLError):
+    """Raised on invalid tables, columns, or schema definitions."""
+
+
+class ConstraintError(ChronoSQLError):
+    """Raised when PRIMARY KEY, UNIQUE, NOT NULL, or CHECK constraints fail."""
