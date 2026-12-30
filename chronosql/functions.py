@@ -53,3 +53,18 @@ register_scalar("COALESCE", lambda *args: next((a for a in args if a is not None
 register_scalar("IFNULL", lambda a, b: b if a is None else a)
 register_scalar("NULLIF", lambda a, b: None if a == b else a)
 register_scalar("IIF", lambda cond, t, f: t if cond else f)
+
+
+def _typeof(val: Any) -> str:
+    if val is None:
+        return "null"
+    if isinstance(val, bool):
+        return "boolean"
+    if isinstance(val, int):
+        return "integer"
+    if isinstance(val, float):
+        return "real"
+    return "text"
+
+
+register_scalar("TYPEOF", _typeof)
