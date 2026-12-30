@@ -57,3 +57,27 @@ class QueryResult:
 
     def as_dicts(self) -> list[dict[str, Any]]:
         return [dict(zip(self.columns, r)) for r in self.rows]
+
+
+def _contains_aggregate(expr: Expr) -> bool:
+    if isinstance(expr, FuncCall):
+        return is_aggregate(expr.name) or any(_contains_aggregate(a) for a in expr.args)
+    if isinstance(expr, BinaryOp):
+        return _contains_aggregate(expr.left) or _contains_aggregate(expr.right)
+    if isinstance(expr, UnaryOp):
+        return _contains_aggregate(expr.operand)
+    if isinstance(expr, CaseWhen):
+        return any(_contains_aggregate(c) or _contains_aggregate(v) for c, v in expr.whens) or (
+            expr.else_expr is not None and _contains_aggregate(expr.else_expr)
+        )
+    return False
+
+
+def _expr_label(item: SelectItem, idx: int) -> str:
+    if item.alias:
+        return item.alias
+    if isinstance(item.expr, ColumnRef):
+        return item.expr.name
+    if isinstance(item.expr, FuncCall):
+        return f"{item.expr.name.lower()}_{idx}"
+    return f"col_{idx}"
