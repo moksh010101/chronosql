@@ -102,3 +102,34 @@ class ExistsExpr(Expr):
 @dataclass(frozen=True, slots=True)
 class SubqueryExpr(Expr):
     subquery: SelectStmt
+
+
+@dataclass(frozen=True, slots=True)
+class Statement:
+    pass
+
+
+@dataclass(frozen=True, slots=True)
+class SelectItem:
+    expr: Expr
+    alias: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class TableRef:
+    name: str
+    alias: str | None = None
+    subquery: SelectStmt | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class JoinClause:
+    join_type: str
+    table: TableRef
+    on: Expr | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class OrderItem:
+    expr: Expr
+    descending: bool = False
