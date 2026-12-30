@@ -357,3 +357,33 @@ class Parser:
             self._expect_kw("TO")
             return AlterTableStmt(name=name, action="RENAME_TABLE", new_name=self._expect_ident())
         raise ParseError("Unsupported ALTER TABLE action", pos=self._cur().pos, sql=self.sql)
+
+
+    def _parse_returning(self) -> tuple[SelectItem, ...]:
+        if self._match_kw("RETURNING"):
+            return self._parse_select_items()
+        return ()
+
+    def _parse_insert(self) -> InsertStmt:
+        self._expect_kw("INSERT")
+        self._expect_kw("INTO")
+        table = self._expect_ident()
+        columns: tuple[str, ...] | None = None
+        if self._match_type(TokenType.LPAREN):
+            cols = [self._expect_ident()]
+            while self._match_type(TokenType.COMMA):
+                cols.append(self._expect_ident())
+            self._expect_type(TokenType.RPAREN, ")")
+            columns = tuple(cols)
+        self._expect_kw("VALUES")
+        rows: list[tuple[Expr, ...]] = []
+        while True:
+            self._expect_type(TokenType.LPAREN, "(")
+            vals = [self.parse_expr()]
+            while self._match_type(TokenType.COMMA):
+                vals.append(self.parse_expr())
+            self._expect_type(TokenType.RPAREN, ")")
+            rows.append(tuple(vals))
+            if not self._match_type(TokenType.COMMA):
+                break
+        return InsertStmt(table=table, columns=columns, rows=tuple(rows), returning=self._parse_returning())
