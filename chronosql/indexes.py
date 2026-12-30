@@ -60,3 +60,14 @@ class SortedIndex:
             if not self._rows[idx]:
                 del self._keys[idx]
                 del self._rows[idx]
+
+
+    def lookup_eq(self, value: Any) -> list[int]:
+        self._lookups += 1
+        if value is None:
+            return []
+        key = sort_key(value)
+        idx = bisect.bisect_left(self._keys, key)
+        if idx < len(self._keys) and self._keys[idx] == key:
+            return sorted(self._rows[idx])
+        return []
