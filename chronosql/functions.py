@@ -47,3 +47,9 @@ register_scalar("FLOOR", lambda x: None if x is None else math.floor(float(x)))
 register_scalar("SQRT", lambda x: None if x is None else math.sqrt(float(x)))
 register_scalar("POWER", lambda x, y: None if x is None or y is None else float(x) ** float(y))
 register_scalar("MOD", lambda x, y: None if x is None or y is None else x % y)
+
+
+register_scalar("COALESCE", lambda *args: next((a for a in args if a is not None), None))
+register_scalar("IFNULL", lambda a, b: b if a is None else a)
+register_scalar("NULLIF", lambda a, b: None if a == b else a)
+register_scalar("IIF", lambda cond, t, f: t if cond else f)
