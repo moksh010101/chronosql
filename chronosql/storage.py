@@ -26,3 +26,20 @@ class ColumnSchema:
     default: Any = None
     has_default: bool = False
     check_expr_sql: str | None = None
+
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "name": self.name,
+            "data_type": self.data_type,
+            "primary_key": self.primary_key,
+            "unique": self.unique,
+            "not_null": self.not_null,
+            "auto_increment": self.auto_increment,
+            "default": self.default,
+            "has_default": self.has_default,
+        }
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> ColumnSchema:
+        return cls(**data)
