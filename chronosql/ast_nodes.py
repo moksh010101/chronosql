@@ -155,3 +155,52 @@ class SetOpStmt(Statement):
     left: Statement
     right: Statement
     all_rows: bool = False
+
+
+@dataclass(frozen=True, slots=True)
+class ColumnDef:
+    name: str
+    data_type: str
+    primary_key: bool = False
+    unique: bool = False
+    not_null: bool = False
+    auto_increment: bool = False
+    default: Expr | None = None
+    check: Expr | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class CreateTableStmt(Statement):
+    name: str
+    columns: tuple[ColumnDef, ...]
+    if_not_exists: bool = False
+
+
+@dataclass(frozen=True, slots=True)
+class DropTableStmt(Statement):
+    name: str
+    if_exists: bool = False
+
+
+@dataclass(frozen=True, slots=True)
+class AlterTableStmt(Statement):
+    name: str
+    action: str
+    column: ColumnDef | None = None
+    new_name: str | None = None
+    old_name: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class CreateIndexStmt(Statement):
+    name: str
+    table: str
+    column: str
+    unique: bool = False
+    if_not_exists: bool = False
+
+
+@dataclass(frozen=True, slots=True)
+class DropIndexStmt(Statement):
+    name: str
+    if_exists: bool = False
