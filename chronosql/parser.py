@@ -92,3 +92,40 @@ class Parser:
             self._advance()
             return str(tok.value)
         raise ParseError(f"Expected identifier, got {tok.raw!r}", pos=tok.pos, sql=self.sql)
+
+
+    def parse_statements(self) -> list[Statement]:
+        stmts: list[Statement] = []
+        while self._cur().kind is not TokenType.EOF:
+            while self._match_type(TokenType.SEMICOLON):
+                pass
+            if self._cur().kind is TokenType.EOF:
+                break
+            stmts.append(self.parse_statement())
+            self._match_type(TokenType.SEMICOLON)
+        return stmts
+
+    def parse_statement(self) -> Statement:
+        tok = self._cur()
+        if tok.is_keyword("SELECT"):
+            return self._parse_set_op()
+        if tok.is_keyword("INSERT"):
+            return self._parse_insert()
+        if tok.is_keyword("UPDATE"):
+            return self._parse_update()
+        if tok.is_keyword("DELETE"):
+            return self._parse_delete()
+        if tok.is_keyword("CREATE"):
+            return self._parse_create()
+        if tok.is_keyword("DROP"):
+            return self._parse_drop()
+        if tok.is_keyword("ALTER"):
+            return self._parse_alter()
+        if tok.is_keyword("BEGIN", "COMMIT", "ROLLBACK", "SAVEPOINT", "RELEASE"):
+            return self._parse_transaction()
+        if tok.is_keyword("EXPLAIN"):
+            self._advance()
+            return ExplainStmt(statement=self.parse_statement())
+        if tok.is_keyword("PRAGMA"):
+            return self._parse_pragma()
+        raise ParseError(f"Unexpected statement token: {tok.raw!r}", pos=tok.pos, sql=self.sql)
