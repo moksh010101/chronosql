@@ -32,3 +32,29 @@ class Lexer:
         else:
             self.col += 1
         return ch
+
+
+    def _skip_ws_and_comments(self) -> None:
+        while self.idx < self.n:
+            ch = self._peek()
+            if ch.isspace():
+                self._advance()
+            elif ch == "-" and self._peek(1) == "-":
+                while self.idx < self.n and self._advance() != "\n":
+                    pass
+            elif ch == "/" and self._peek(1) == "*":
+                start = self._pos()
+                self._advance()
+                self._advance()
+                closed = False
+                while self.idx < self.n:
+                    if self._peek() == "*" and self._peek(1) == "/":
+                        self._advance()
+                        self._advance()
+                        closed = True
+                        break
+                    self._advance()
+                if not closed:
+                    raise LexError("Unterminated block comment", pos=start, sql=self.sql)
+            else:
+                break
