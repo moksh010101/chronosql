@@ -57,3 +57,15 @@ class TransactionError(ChronoSQLError):
 
 class SQLTypeError(ChronoSQLError):
     """Raised on incompatible SQL types or coercion failures."""
+
+
+def format_error_with_caret(err: ChronoSQLError) -> str:
+    """Render a SQL error with a caret pointer under the offending column."""
+    if err.pos is None or not err.sql:
+        return str(err)
+    lines = err.sql.splitlines()
+    if 1 <= err.pos.line <= len(lines):
+        src_line = lines[err.pos.line - 1]
+        caret = " " * max(0, err.pos.col - 1) + "^"
+        return f"{err.format_message()}\n  {src_line}\n  {caret}"
+    return err.format_message()
