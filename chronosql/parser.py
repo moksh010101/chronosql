@@ -329,3 +329,31 @@ class Parser:
             default=default,
             check=check,
         )
+
+
+    def _parse_drop(self) -> Statement:
+        self._expect_kw("DROP")
+        if self._match_kw("TABLE"):
+            if_exists = False
+            if self._match_kw("IF"):
+                self._expect_kw("EXISTS")
+                if_exists = True
+            return DropTableStmt(name=self._expect_ident(), if_exists=if_exists)
+        self._expect_kw("INDEX")
+        if_exists = False
+        if self._match_kw("IF"):
+            self._expect_kw("EXISTS")
+            if_exists = True
+        return DropIndexStmt(name=self._expect_ident(), if_exists=if_exists)
+
+    def _parse_alter(self) -> AlterTableStmt:
+        self._expect_kw("ALTER")
+        self._expect_kw("TABLE")
+        name = self._expect_ident()
+        if self._match_kw("ADD"):
+            self._match_kw("COLUMN")
+            return AlterTableStmt(name=name, action="ADD_COLUMN", column=self._parse_column_def())
+        if self._match_kw("RENAME"):
+            self._expect_kw("TO")
+            return AlterTableStmt(name=name, action="RENAME_TABLE", new_name=self._expect_ident())
+        raise ParseError("Unsupported ALTER TABLE action", pos=self._cur().pos, sql=self.sql)
