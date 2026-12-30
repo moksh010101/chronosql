@@ -48,3 +48,15 @@ class SortedIndex:
         else:
             self._keys.insert(idx, key)
             self._rows.insert(idx, {row_id})
+
+
+    def remove(self, value: Any, row_id: int) -> None:
+        if value is None:
+            return
+        key = sort_key(value)
+        idx = bisect.bisect_left(self._keys, key)
+        if idx < len(self._keys) and self._keys[idx] == key:
+            self._rows[idx].discard(row_id)
+            if not self._rows[idx]:
+                del self._keys[idx]
+                del self._rows[idx]
