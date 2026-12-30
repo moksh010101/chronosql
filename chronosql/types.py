@@ -94,3 +94,26 @@ def coerce_value(value: Any, target_type: str) -> Any:
     if norm == "DATETIME":
         return parse_datetime_str(str(value))
     return value
+
+
+def sql_and(left: Any, right: Any) -> bool | None:
+    """Three-valued SQL AND."""
+    if left is False or right is False:
+        return False
+    if left is None or right is None:
+        return None
+    return bool(left) and bool(right)
+
+
+def sql_or(left: Any, right: Any) -> bool | None:
+    """Three-valued SQL OR."""
+    if left is True or right is True:
+        return True
+    if left is None or right is None:
+        return None
+    return bool(left) or bool(right)
+
+
+def sql_not(val: Any) -> bool | None:
+    """Three-valued SQL NOT."""
+    return None if val is None else not bool(val)
