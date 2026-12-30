@@ -456,3 +456,125 @@ class Executor:
             rows = [(c.name, c.data_type, c.primary_key, c.not_null, c.unique) for c in tbl.schema.columns]
             return QueryResult(columns=["name", "type", "pk", "not_null", "unique"], rows=rows, rowcount=len(rows))
         return QueryResult(columns=["pragma", "value"], rows=[(stmt.name, "ok")], rowcount=1)
+
+
+    def _eval_group(self, expr: Expr, group_rows: list[dict[str, Any]]) -> Any:
+        if isinstance(expr, FuncCall) and is_aggregate(expr.name):
+            if len(expr.args) == 1 and isinstance(expr.args[0], Star):
+                return compute_aggregate(expr.name, [1 for _ in group_rows], distinct=expr.distinct)
+            vals = [self._eval(expr.args[0], r) for r in group_rows]
+            return compute_aggregate(expr.name, vals, distinct=expr.distinct)
+        if isinstance(expr, BinaryOp):
+            return self._eval_binary(expr.op, self._eval_group(expr.left, group_rows), self._eval_group(expr.right, group_rows))
+        if isinstance(expr, UnaryOp):
+            v = self._eval_group(expr.operand, group_rows)
+            return sql_not(v) if expr.op == "NOT" else (-v if v is not None else None)
+        if isinstance(expr, FuncCall):
+            return call_scalar(expr.name, [self._eval_group(a, group_rows) for a in expr.args])
+        sample = group_rows[0] if group_rows else {}
+        return self._eval(expr, sample)
+
+    def _eval_binary(self, op: str, lv: Any, rv: Any) -> Any:
+        if op == "AND":
+            return sql_and(lv, rv)
+        if op == "OR":
+            return sql_or(lv, rv)
+        if op == "||":
+            return None if lv is None or rv is None else f"{lv}{rv}"
+        if lv is None or rv is None:
+            return None
+        if op == "+":
+            return lv + rv
+        if op == "-":
+            return lv - rv
+        if op == "*":
+            return lv * rv
+        if op == "/":
+            if rv == 0:
+                raise ExecutionError("Division by zero")
+            return lv / rv
+        if op == "%":
+            return lv % rv
+        cmp_res = compare_values(lv, rv)
+        if cmp_res is None:
+            return None
+        return {
+            "=": cmp_res == 0,
+            "!=": cmp_res != 0,
+            "<": cmp_res < 0,
+            "<=": cmp_res <= 0,
+            ">": cmp_res > 0,
+            ">=": cmp_res >= 0,
+        }[op]
+
+    def _eval(self, expr: Expr, env: dict[str, Any]) -> Any:
+        if isinstance(expr, Literal):
+            return expr.value
+        if isinstance(expr, Param):
+            if expr.key not in self.params:
+                raise ExecutionError(f"Missing SQL parameter: {expr.key!r}")
+            return self.params[expr.key]
+        if isinstance(expr, ColumnRef):
+            if expr.table:
+                qkey = f"{expr.table}.{expr.name}"
+                if qkey in env:
+                    return env[qkey]
+                lower = qkey.lower()
+                for k, v in env.items():
+                    if k.lower() == lower:
+                        return v
+            if expr.name in env:
+                return env[expr.name]
+            lower = expr.name.lower()
+            for k, v in env.items():
+                if k.lower() == lower:
+                    return v
+            raise ExecutionError(f"Unknown column: {expr.name}")
+        if isinstance(expr, UnaryOp):
+            v = self._eval(expr.operand, env)
+            return sql_not(v) if expr.op == "NOT" else (None if v is None else -v)
+        if isinstance(expr, BinaryOp):
+            return self._eval_binary(expr.op, self._eval(expr.left, env), self._eval(expr.right, env))
+        if isinstance(expr, IsNull):
+            is_n = self._eval(expr.operand, env) is None
+            return not is_n if expr.negated else is_n
+        if isinstance(expr, InExpr):
+            target = self._eval(expr.operand, env)
+            if isinstance(expr.values, SelectStmt):
+                sub_res = self._exec_select(expr.values)
+                candidates = [r[0] for r in sub_res.rows]
+            else:
+                candidates = [self._eval(v, env) for v in expr.values]
+            found = target is not None and target in candidates
+            return not found if expr.negated else found
+        if isinstance(expr, BetweenExpr):
+            val = self._eval(expr.operand, env)
+            lo = self._eval(expr.low, env)
+            hi = self._eval(expr.high, env)
+            if val is None or lo is None or hi is None:
+                return None
+            ok = compare_values(val, lo) >= 0 and compare_values(val, hi) <= 0
+            return not ok if expr.negated else ok
+        if isinstance(expr, LikeExpr):
+            text = self._eval(expr.operand, env)
+            pat = self._eval(expr.pattern, env)
+            if text is None or pat is None:
+                return None
+            ok = sql_like_match(str(text), str(pat), case_insensitive=expr.case_insensitive)
+            return not ok if expr.negated else ok
+        if isinstance(expr, CaseWhen):
+            for cond, res in expr.whens:
+                if self._eval(cond, env) is True:
+                    return self._eval(res, env)
+            return self._eval(expr.else_expr, env) if expr.else_expr is not None else None
+        if isinstance(expr, CastExpr):
+            return coerce_value(self._eval(expr.operand, env), expr.target_type)
+        if isinstance(expr, FuncCall):
+            return call_scalar(expr.name, [self._eval(a, env) for a in expr.args])
+        if isinstance(expr, SubqueryExpr):
+            res = self._exec_select(expr.subquery)
+            return res.rows[0][0] if res.rows else None
+        if isinstance(expr, ExistsExpr):
+            has = bool(self._exec_select(expr.subquery).rows)
+            return not has if expr.negated else has
+        raise ExecutionError(f"Unsupported expression: {type(expr).__name__}")
