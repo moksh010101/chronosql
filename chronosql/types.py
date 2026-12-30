@@ -36,3 +36,20 @@ def normalize_type(raw: str) -> str:
     if base not in TYPE_ALIASES:
         raise SQLTypeError(f"Unsupported SQL type: {raw!r}")
     return TYPE_ALIASES[base]
+
+
+def parse_date_str(value: str) -> str:
+    """Validate and normalize an ISO date string (YYYY-MM-DD)."""
+    try:
+        return date.fromisoformat(value.strip()[:10]).isoformat()
+    except ValueError as exc:
+        raise SQLTypeError(f"Invalid DATE literal: {value!r}") from exc
+
+
+def parse_datetime_str(value: str) -> str:
+    """Validate and normalize an ISO datetime string."""
+    cleaned = value.strip().replace("Z", "+00:00")
+    try:
+        return datetime.fromisoformat(cleaned).isoformat(sep=" ")
+    except ValueError as exc:
+        raise SQLTypeError(f"Invalid DATETIME literal: {value!r}") from exc
