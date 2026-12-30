@@ -284,3 +284,31 @@ class Executor:
         else:
             envs = [self._row_env(alias, row) for row in tbl.rows.values()]
         return tbl.schema.column_names(), envs
+
+
+    def _apply_join(self, left_cols: list[str], left_rows: list[dict[str, Any]], right_cols: list[str], right_rows: list[dict[str, Any]], join_type: str, on_expr: Expr | None) -> tuple[list[str], list[dict[str, Any]]]:
+        out: list[dict[str, Any]] = []
+        right_matched: set[int] = set()
+        for lr in left_rows:
+            matched_any = False
+            for r_idx, rr in enumerate(right_rows):
+                merged = dict(lr)
+                merged.update(rr)
+                cond = True if (join_type == "CROSS" or on_expr is None) else (self._eval(on_expr, merged) is True)
+                if cond:
+                    out.append(merged)
+                    matched_any = True
+                    right_matched.add(r_idx)
+            if not matched_any and join_type in ("LEFT", "FULL"):
+                merged = dict(lr)
+                for rc in right_cols:
+                    merged.setdefault(rc, None)
+                out.append(merged)
+        if join_type in ("RIGHT", "FULL"):
+            for r_idx, rr in enumerate(right_rows):
+                if r_idx not in right_matched:
+                    merged = {lc: None for lc in left_cols}
+                    merged.update(rr)
+                    out.append(merged)
+        combined = list(dict.fromkeys([*left_cols, *right_cols]))
+        return combined, out
