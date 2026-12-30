@@ -392,3 +392,67 @@ class Executor:
                 continue
             out.append(tuple(self._eval_group(it.expr, g_rows) for it in stmt.items))
         return cols, out
+
+
+    def _exec_set_op(self, stmt: SetOpStmt) -> QueryResult:
+        left = self.execute(stmt.left, self.params)
+        right = self.execute(stmt.right, self.params)
+        l_rows = list(left.rows)
+        r_rows = list(right.rows)
+        if stmt.op == "UNION":
+            combined = l_rows + r_rows
+            if stmt.all_rows:
+                return QueryResult(columns=left.columns, rows=combined, rowcount=len(combined))
+            out = list(dict.fromkeys(combined))
+            return QueryResult(columns=left.columns, rows=out, rowcount=len(out))
+        r_set = set(r_rows)
+        if stmt.op == "INTERSECT":
+            out = [r for r in (l_rows if stmt.all_rows else dict.fromkeys(l_rows)) if r in r_set]
+            return QueryResult(columns=left.columns, rows=out, rowcount=len(out))
+        out = [r for r in (l_rows if stmt.all_rows else dict.fromkeys(l_rows)) if r not in r_set]
+        return QueryResult(columns=left.columns, rows=out, rowcount=len(out))
+
+    def _exec_transaction(self, stmt: TransactionStmt) -> QueryResult:
+        if stmt.action == "BEGIN":
+            self.txn.begin(self.tables)
+            return QueryResult(message="Transaction started")
+        if stmt.action == "COMMIT":
+            self.txn.commit()
+            return QueryResult(message="Transaction committed")
+        if stmt.action == "ROLLBACK":
+            self.txn.rollback(self.tables)
+            return QueryResult(message="Transaction rolled back")
+        if stmt.action == "ROLLBACK_TO":
+            self.txn.rollback(self.tables, savepoint_name=stmt.name)
+            return QueryResult(message=f"Rolled back to savepoint {stmt.name}")
+        if stmt.action == "SAVEPOINT" and stmt.name:
+            self.txn.savepoint(stmt.name, self.tables)
+            return QueryResult(message=f"Created savepoint {stmt.name}")
+        if stmt.action == "RELEASE" and stmt.name:
+            self.txn.release(stmt.name)
+            return QueryResult(message=f"Released savepoint {stmt.name}")
+        raise ExecutionError(f"Unknown transaction action: {stmt.action}")
+
+    def _exec_explain(self, stmt: ExplainStmt) -> QueryResult:
+        if isinstance(stmt.statement, SelectStmt):
+            lines = format_plan(build_select_plan(stmt.statement, self.tables))
+            return QueryResult(columns=["plan"], rows=[(ln,) for ln in lines], rowcount=len(lines))
+        return QueryResult(columns=["plan"], rows=[(f"EXECUTE {type(stmt.statement).__name__}",)], rowcount=1)
+
+    def _exec_pragma(self, stmt: PragmaStmt) -> QueryResult:
+        name = stmt.name.upper()
+        if name == "TABLES":
+            rows = [(n, len(t.rows)) for n, t in sorted(self.tables.items())]
+            return QueryResult(columns=["table", "rows"], rows=rows, rowcount=len(rows))
+        if name == "INDEXES":
+            rows = [
+                (idx.name, idx.table, idx.column, idx.unique, idx.stats().entries)
+                for t in self.tables.values()
+                for idx in t.indexes.values()
+            ]
+            return QueryResult(columns=["index", "table", "column", "unique", "entries"], rows=rows, rowcount=len(rows))
+        if name == "TABLE_INFO" and isinstance(stmt.value, str):
+            tbl = self._get_table(stmt.value)
+            rows = [(c.name, c.data_type, c.primary_key, c.not_null, c.unique) for c in tbl.schema.columns]
+            return QueryResult(columns=["name", "type", "pk", "not_null", "unique"], rows=rows, rowcount=len(rows))
+        return QueryResult(columns=["pragma", "value"], rows=[(stmt.name, "ok")], rowcount=1)
