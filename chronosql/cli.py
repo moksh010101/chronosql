@@ -38,3 +38,14 @@ def handle_dot_command(line: str, db: Database, state: dict[str, object]) -> boo
     else:
         print(f"Unknown dot command: {cmd}")
     return True
+
+
+def build_parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(prog="chronosql", description="Zero-dependency embedded SQL engine")
+    p.add_argument("--db", help="Snapshot database file path")
+    p.add_argument("-c", "--command", help="Execute a SQL command string")
+    p.add_argument("-f", "--file", help="Execute a SQL script file")
+    p.add_argument("--format", default="table", choices=["table", "markdown", "csv", "json", "jsonl", "vertical"])
+    p.add_argument("--timing", action="store_true")
+    p.add_argument("--readonly", action="store_true")
+    return p
