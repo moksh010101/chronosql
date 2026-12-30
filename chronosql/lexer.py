@@ -157,3 +157,17 @@ class Lexer:
         if upper in KEYWORDS:
             return Token(TokenType.KEYWORD, upper, raw, start)
         return Token(TokenType.IDENT, raw, raw, start)
+
+
+    def _read_param(self) -> Token:
+        start = self._pos()
+        ch = self._advance()
+        if ch == "?":
+            return Token(TokenType.PARAM_Q, "?", "?", start)
+        parts: list[str] = []
+        while self.idx < self.n and (self._peek().isalnum() or self._peek() == "_"):
+            parts.append(self._advance())
+        if not parts:
+            raise LexError("Expected parameter name after ':'", pos=start, sql=self.sql)
+        name = "".join(parts)
+        return Token(TokenType.PARAM_NAME, name, ":" + name, start)
