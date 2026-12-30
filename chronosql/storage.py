@@ -72,3 +72,20 @@ class TableSchema:
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> TableSchema:
         return cls(name=data["name"], columns=[ColumnSchema.from_dict(c) for c in data["columns"]])
+
+
+class Table:
+    """In-memory relational table with constraint enforcement and sorted indexes."""
+
+    def __init__(self, schema: TableSchema) -> None:
+        self.schema = schema
+        self.rows: dict[int, dict[str, Any]] = {}
+        self.next_row_id: int = 1
+        self.next_auto_inc: dict[str, int] = {
+            c.name: 1 for c in schema.columns if c.auto_increment
+        }
+        self.indexes: dict[str, SortedIndex] = {}
+        for col in schema.columns:
+            if col.primary_key or col.unique:
+                idx_name = f"__auto_{schema.name}_{col.name}"
+                self.indexes[idx_name] = SortedIndex(idx_name, schema.name, col.name, unique=True)
