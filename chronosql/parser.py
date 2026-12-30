@@ -198,3 +198,59 @@ class Parser:
             if not self._match_type(TokenType.COMMA):
                 break
         return tuple(items)
+
+
+    def _parse_table_ref(self) -> TableRef:
+        if self._match_type(TokenType.LPAREN):
+            sub = self._parse_select()
+            self._expect_type(TokenType.RPAREN, ")")
+            alias = None
+            if self._match_kw("AS"):
+                alias = self._expect_ident()
+            elif self._cur().kind is TokenType.IDENT:
+                alias = str(self._advance().value)
+            return TableRef(name=alias or "_sub", alias=alias, subquery=sub)
+        name = self._expect_ident()
+        alias = None
+        if self._match_kw("AS"):
+            alias = self._expect_ident()
+        elif self._cur().kind is TokenType.IDENT:
+            alias = str(self._advance().value)
+        return TableRef(name=name, alias=alias)
+
+    def _parse_join(self) -> JoinClause:
+        jtype = "INNER"
+        if self._match_kw("INNER"):
+            jtype = "INNER"
+        elif self._match_kw("LEFT"):
+            self._match_kw("OUTER")
+            jtype = "LEFT"
+        elif self._match_kw("RIGHT"):
+            self._match_kw("OUTER")
+            jtype = "RIGHT"
+        elif self._match_kw("FULL"):
+            self._match_kw("OUTER")
+            jtype = "FULL"
+        elif self._match_kw("CROSS"):
+            jtype = "CROSS"
+        self._expect_kw("JOIN")
+        tbl = self._parse_table_ref()
+        on_expr = None
+        if jtype != "CROSS" and self._match_kw("ON"):
+            on_expr = self.parse_expr()
+        return JoinClause(join_type=jtype, table=tbl, on=on_expr)
+
+    def _parse_order_by(self) -> tuple[OrderItem, ...]:
+        self._expect_kw("BY")
+        items: list[OrderItem] = []
+        while True:
+            expr = self.parse_expr()
+            desc = False
+            if self._match_kw("DESC"):
+                desc = True
+            else:
+                self._match_kw("ASC")
+            items.append(OrderItem(expr=expr, descending=desc))
+            if not self._match_type(TokenType.COMMA):
+                break
+        return tuple(items)
