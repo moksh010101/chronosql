@@ -410,3 +410,28 @@ class Parser:
         table = self._expect_ident()
         where = self.parse_expr() if self._match_kw("WHERE") else None
         return DeleteStmt(table=table, where=where, returning=self._parse_returning())
+
+
+    def _parse_transaction(self) -> TransactionStmt:
+        action = str(self._advance().value).upper()
+        if action in ("BEGIN", "COMMIT"):
+            self._match_kw("TRANSACTION")
+            return TransactionStmt(action=action)
+        if action == "ROLLBACK":
+            self._match_kw("TRANSACTION")
+            if self._match_kw("TO"):
+                self._match_kw("SAVEPOINT")
+                return TransactionStmt(action="ROLLBACK_TO", name=self._expect_ident())
+            return TransactionStmt(action="ROLLBACK")
+        if action == "SAVEPOINT":
+            return TransactionStmt(action="SAVEPOINT", name=self._expect_ident())
+        self._match_kw("SAVEPOINT")
+        return TransactionStmt(action="RELEASE", name=self._expect_ident())
+
+    def _parse_pragma(self) -> PragmaStmt:
+        self._expect_kw("PRAGMA")
+        name = self._expect_ident()
+        val = None
+        if self._match_type(TokenType.EQ):
+            val = self._advance().value
+        return PragmaStmt(name=name, value=val)
