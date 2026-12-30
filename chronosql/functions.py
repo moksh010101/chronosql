@@ -68,3 +68,12 @@ def _typeof(val: Any) -> str:
 
 
 register_scalar("TYPEOF", _typeof)
+
+
+from datetime import date as _date, datetime as _datetime
+
+register_scalar("CURRENT_DATE", lambda: _date.today().isoformat())
+register_scalar("CURRENT_TIMESTAMP", lambda: _datetime.now().isoformat(sep=" ", timespec="seconds"))
+register_scalar("YEAR", lambda s: None if s is None else int(str(s)[:4]))
+register_scalar("MONTH", lambda s: None if s is None else int(str(s)[5:7]))
+register_scalar("DAY", lambda s: None if s is None else int(str(s)[8:10]))
