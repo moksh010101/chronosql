@@ -312,3 +312,83 @@ class Executor:
                     out.append(merged)
         combined = list(dict.fromkeys([*left_cols, *right_cols]))
         return combined, out
+
+
+    def _exec_select(self, stmt: SelectStmt) -> QueryResult:
+        if stmt.source is None:
+            cols = [_expr_label(it, i) for i, it in enumerate(stmt.items)]
+            row = tuple(self._eval(it.expr, {}) for it in stmt.items)
+            return QueryResult(columns=cols, rows=[row], rowcount=1)
+        src_alias = stmt.source.alias or stmt.source.name
+        cols_all, rows = self._scan_table_ref(stmt.source.name, src_alias, stmt.where if not stmt.joins else None, stmt.source.subquery)
+        for j in stmt.joins:
+            j_alias = j.table.alias or j.table.name
+            r_cols, r_rows = self._scan_table_ref(j.table.name, j_alias, None, j.table.subquery)
+            cols_all, rows = self._apply_join(cols_all, rows, r_cols, r_rows, j.join_type, j.on)
+        if stmt.where is not None:
+            rows = [r for r in rows if self._eval(stmt.where, r) is True]
+        has_agg = any(_contains_aggregate(it.expr) for it in stmt.items) or bool(stmt.group_by)
+        if has_agg:
+            cols, out_rows = self._exec_grouped(stmt, rows)
+        else:
+            cols, out_rows = self._exec_projected(stmt, rows, cols_all)
+        if stmt.distinct:
+            seen: set[tuple[Any, ...]] = set()
+            deduped: list[tuple[Any, ...]] = []
+            for r in out_rows:
+                key = tuple(sort_key(v) for v in r)
+                if key not in seen:
+                    seen.add(key)
+                    deduped.append(r)
+            out_rows = deduped
+        if stmt.order_by:
+            for item in reversed(stmt.order_by):
+                def _key(entry: tuple[tuple[Any, ...], dict[str, Any]], it=item) -> Any:
+                    return sort_key(self._eval(it.expr, entry[1]))
+                if has_agg:
+                    col_map = {c.lower(): i for i, c in enumerate(cols)}
+                    if isinstance(item.expr, ColumnRef) and item.expr.name.lower() in col_map:
+                        ci = col_map[item.expr.name.lower()]
+                        out_rows.sort(key=lambda r, idx=ci: sort_key(r[idx]), reverse=item.descending)
+                else:
+                    paired = list(zip(out_rows, rows))
+                    paired.sort(key=_key, reverse=item.descending)
+                    out_rows = [p[0] for p in paired]
+                    rows = [p[1] for p in paired]
+        if stmt.offset:
+            out_rows = out_rows[stmt.offset :]
+        if stmt.limit is not None:
+            out_rows = out_rows[: stmt.limit]
+        return QueryResult(columns=cols, rows=out_rows, rowcount=len(out_rows))
+
+    def _exec_projected(self, stmt: SelectStmt, rows: list[dict[str, Any]], cols_all: list[str]) -> tuple[list[str], list[tuple[Any, ...]]]:
+        expanded_cols: list[str] = []
+        evaluators: list[tuple[str, Expr]] = []
+        for i, item in enumerate(stmt.items):
+            if isinstance(item.expr, Star):
+                prefix = f"{item.expr.table}." if item.expr.table else None
+                for c in cols_all:
+                    expanded_cols.append(c)
+                    evaluators.append((c, ColumnRef(c, table=item.expr.table if prefix else None)))
+            else:
+                lbl = _expr_label(item, i)
+                expanded_cols.append(lbl)
+                evaluators.append((lbl, item.expr))
+        out = [tuple(self._eval(expr, r) for _, expr in evaluators) for r in rows]
+        return expanded_cols, out
+
+    def _exec_grouped(self, stmt: SelectStmt, rows: list[dict[str, Any]]) -> tuple[list[str], list[tuple[Any, ...]]]:
+        groups: dict[tuple[Any, ...], list[dict[str, Any]]] = {}
+        if stmt.group_by:
+            for r in rows:
+                gkey = tuple(self._eval(e, r) for e in stmt.group_by)
+                groups.setdefault(gkey, []).append(r)
+        else:
+            groups[()] = rows
+        cols = [_expr_label(it, i) for i, it in enumerate(stmt.items)]
+        out: list[tuple[Any, ...]] = []
+        for g_rows in groups.values():
+            if stmt.having is not None and self._eval_group(stmt.having, g_rows) is not True:
+                continue
+            out.append(tuple(self._eval_group(it.expr, g_rows) for it in stmt.items))
+        return cols, out
