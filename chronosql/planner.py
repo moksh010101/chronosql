@@ -20,3 +20,14 @@ class IndexHint:
     low_inclusive: bool = True
     high: Any = None
     high_inclusive: bool = True
+
+
+@dataclass(slots=True)
+class QueryPlan:
+    table: str
+    scan_type: str
+    estimated_rows: int
+    index_hint: IndexHint | None = None
+    filters: list[str] = field(default_factory=list)
+    joins: list[str] = field(default_factory=list)
+    pipeline: list[str] = field(default_factory=list)
