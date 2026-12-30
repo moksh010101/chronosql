@@ -30,3 +30,26 @@ class Database:
         self.executor = Executor(self.tables, self.txn)
         if self.path is not None and self.path.exists():
             self.load(self.path)
+
+
+    def execute(self, sql: str, params: dict[str, Any] | list[Any] | tuple[Any, ...] | None = None) -> QueryResult:
+        """Parse and execute a single SQL statement."""
+        stmts = parse_sql(sql)
+        if not stmts:
+            return QueryResult()
+        bound = _normalize_params(params)
+        last = QueryResult()
+        for stmt in stmts:
+            last = self.executor.execute(stmt, params=bound)
+        return last
+
+    def executemany(self, sql: str, seq_of_params: Iterable[dict[str, Any] | list[Any] | tuple[Any, ...]]) -> int:
+        """Execute one statement repeatedly across parameter rows."""
+        total = 0
+        for p in seq_of_params:
+            total += self.execute(sql, p).rowcount
+        return total
+
+    def executescript(self, sql: str) -> list[QueryResult]:
+        """Parse and execute a multi-statement SQL script."""
+        return [self.executor.execute(s) for s in parse_sql(sql)]
