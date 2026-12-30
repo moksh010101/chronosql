@@ -175,3 +175,21 @@ class Table:
         if name not in self.indexes:
             raise SchemaError(f"Index does not exist: {name}")
         del self.indexes[name]
+
+
+    def find_index_for_column(self, column: str) -> SortedIndex | None:
+        lower = column.lower()
+        for idx in self.indexes.values():
+            if idx.column.lower() == lower:
+                return idx
+        return None
+
+    def add_column(self, col: ColumnSchema) -> None:
+        for existing in self.schema.columns:
+            if existing.name.lower() == col.name.lower():
+                raise SchemaError(f"Column already exists: {col.name}")
+        self.schema.columns.append(col)
+        for row in self.rows.values():
+            row[col.name] = col.default if col.has_default else None
+        if col.primary_key or col.unique:
+            self.create_index(f"__auto_{self.schema.name}_{col.name}", col.name, unique=True)
