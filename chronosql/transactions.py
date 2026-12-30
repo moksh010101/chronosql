@@ -34,3 +34,12 @@ class TransactionManager:
         tables.clear()
         for name, tdata in snap.items():
             tables[name] = Table.from_snapshot(tdata)
+
+
+    def begin(self, tables: dict[str, Table]) -> None:
+        if self.active:
+            raise TransactionError("Transaction already active")
+        self.base_snapshot = self._capture(tables)
+        self.savepoints.clear()
+        self.active = True
+        self.dirty = False
