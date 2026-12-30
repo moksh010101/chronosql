@@ -128,3 +128,28 @@ class Table:
         self.rows[row_id] = row
         self.next_row_id += 1
         return row_id, dict(row)
+
+
+    def update(self, row_id: int, updates: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
+        old = self.rows[row_id]
+        merged = dict(old)
+        merged.update(updates)
+        new_row = self._validate_and_coerce(merged, is_insert=False)
+        for idx in self.indexes.values():
+            if old.get(idx.column) != new_row.get(idx.column):
+                idx.remove(old.get(idx.column), row_id)
+        added: list[tuple[SortedIndex, Any]] = []
+        try:
+            for idx in self.indexes.values():
+                if old.get(idx.column) != new_row.get(idx.column):
+                    idx.insert(new_row.get(idx.column), row_id)
+                    added.append((idx, new_row.get(idx.column)))
+        except ConstraintError:
+            for idx, val in added:
+                idx.remove(val, row_id)
+            for idx in self.indexes.values():
+                if old.get(idx.column) != new_row.get(idx.column):
+                    idx.insert(old.get(idx.column), row_id)
+            raise
+        self.rows[row_id] = new_row
+        return dict(old), dict(new_row)
