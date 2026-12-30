@@ -88,3 +88,30 @@ def call_scalar(name: str, args: list[Any]) -> Any:
         return fn(*args)
     except TypeError as exc:
         raise ExecutionError(f"Invalid arguments for {name}: {exc}") from exc
+
+
+def compute_aggregate(name: str, values: list[Any], *, distinct: bool = False) -> Any:
+    """Evaluate a SQL aggregate over a list of extracted argument values."""
+    upper = name.upper()
+    non_null = [v for v in values if v is not None]
+    if distinct:
+        seen = []
+        for item in non_null:
+            if item not in seen:
+                seen.append(item)
+        non_null = seen
+    if upper == "COUNT":
+        return len(non_null)
+    if not non_null:
+        return None
+    if upper == "SUM":
+        return sum(non_null)
+    if upper == "AVG":
+        return sum(non_null) / len(non_null)
+    if upper == "MIN":
+        return min(non_null)
+    if upper == "MAX":
+        return max(non_null)
+    if upper == "GROUP_CONCAT":
+        return ",".join(str(v) for v in non_null)
+    raise ExecutionError(f"Unknown aggregate function: {name}")
