@@ -493,3 +493,25 @@ class Parser:
                 op = "!="
             return BinaryOp(op, left, self._parse_add())
         return left
+
+
+    def _parse_add(self) -> Expr:
+        left = self._parse_mul()
+        while self._cur().kind in (TokenType.PLUS, TokenType.MINUS, TokenType.CONCAT):
+            op = str(self._advance().value)
+            left = BinaryOp(op, left, self._parse_mul())
+        return left
+
+    def _parse_mul(self) -> Expr:
+        left = self._parse_unary()
+        while self._cur().kind in (TokenType.STAR, TokenType.SLASH, TokenType.PERCENT):
+            op = str(self._advance().value)
+            left = BinaryOp(op, left, self._parse_unary())
+        return left
+
+    def _parse_unary(self) -> Expr:
+        if self._match_type(TokenType.MINUS):
+            return UnaryOp("-", self._parse_unary())
+        if self._match_type(TokenType.PLUS):
+            return self._parse_unary()
+        return self._parse_primary()
