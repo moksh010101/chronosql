@@ -28,3 +28,11 @@ TYPE_ALIASES: dict[str, str] = {
     "TIMESTAMP": "DATETIME",
     "BLOB": "BLOB",
 }
+
+
+def normalize_type(raw: str) -> str:
+    """Normalize a declared SQL type name (stripping optional precision)."""
+    base = raw.strip().upper().split("(", 1)[0].strip()
+    if base not in TYPE_ALIASES:
+        raise SQLTypeError(f"Unsupported SQL type: {raw!r}")
+    return TYPE_ALIASES[base]
