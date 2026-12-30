@@ -29,3 +29,11 @@ class ChronoSQLError(Exception):
         if self.pos is None:
             return self.message
         return f"{self.message} ({self.pos})"
+
+
+class LexError(ChronoSQLError):
+    """Raised on invalid lexical tokens."""
+
+
+class ParseError(ChronoSQLError):
+    """Raised on SQL syntax errors."""
