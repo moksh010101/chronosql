@@ -53,3 +53,30 @@ def format_json(result: QueryResult) -> str:
 
 def format_jsonl(result: QueryResult) -> str:
     return "\n".join(json.dumps(d) for d in result.as_dicts())
+
+
+def format_vertical(result: QueryResult) -> str:
+    blocks: list[str] = []
+    for idx, row in enumerate(result.rows, start=1):
+        lines = [f"-[ RECORD {idx} ]-"]
+        for c, v in zip(result.columns, row):
+            lines.append(f"{c}: {_cell(v)}")
+        blocks.append("\n".join(lines))
+    return "\n".join(blocks)
+
+
+def format_result(result: QueryResult, mode: str = "table") -> str:
+    fmt = mode.lower()
+    if fmt == "table":
+        return format_table(result)
+    if fmt == "markdown":
+        return format_markdown(result)
+    if fmt == "csv":
+        return format_csv(result)
+    if fmt == "json":
+        return format_json(result)
+    if fmt == "jsonl":
+        return format_jsonl(result)
+    if fmt == "vertical":
+        return format_vertical(result)
+    raise ValueError(f"Unknown output format: {mode}")
