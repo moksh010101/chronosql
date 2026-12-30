@@ -38,3 +38,12 @@ register_scalar("SUBSTR", _substr)
 register_scalar("SUBSTRING", _substr)
 register_scalar("CONCAT", lambda *args: "".join("" if a is None else str(a) for a in args))
 register_scalar("INSTR", lambda s, sub: None if s is None or sub is None else str(s).find(str(sub)) + 1)
+
+
+register_scalar("ABS", lambda x: None if x is None else abs(x))
+register_scalar("ROUND", lambda x, n=0: None if x is None else round(float(x), int(n)))
+register_scalar("CEIL", lambda x: None if x is None else math.ceil(float(x)))
+register_scalar("FLOOR", lambda x: None if x is None else math.floor(float(x)))
+register_scalar("SQRT", lambda x: None if x is None else math.sqrt(float(x)))
+register_scalar("POWER", lambda x, y: None if x is None or y is None else float(x) ** float(y))
+register_scalar("MOD", lambda x, y: None if x is None or y is None else x % y)
