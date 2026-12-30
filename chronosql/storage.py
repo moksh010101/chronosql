@@ -61,3 +61,14 @@ class TableSchema:
             if col.name.lower() == lower:
                 return col
         raise SchemaError(f"Unknown column {name!r} on table {self.name!r}")
+
+
+    def primary_key_column(self) -> ColumnSchema | None:
+        return next((c for c in self.columns if c.primary_key), None)
+
+    def to_dict(self) -> dict[str, Any]:
+        return {"name": self.name, "columns": [c.to_dict() for c in self.columns]}
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> TableSchema:
+        return cls(name=data["name"], columns=[ColumnSchema.from_dict(c) for c in data["columns"]])
