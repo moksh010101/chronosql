@@ -34,3 +34,17 @@ class SortedIndex:
     _rows: list[set[int]] = field(default_factory=list)
     _lookups: int = 0
     _range_scans: int = 0
+
+
+    def insert(self, value: Any, row_id: int) -> None:
+        if value is None:
+            return
+        key = sort_key(value)
+        idx = bisect.bisect_left(self._keys, key)
+        if idx < len(self._keys) and self._keys[idx] == key:
+            if self.unique and row_id not in self._rows[idx]:
+                raise ConstraintError(f"UNIQUE constraint failed on {self.table}.{self.column}: {value!r}")
+            self._rows[idx].add(row_id)
+        else:
+            self._keys.insert(idx, key)
+            self._rows.insert(idx, {row_id})
