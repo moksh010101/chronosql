@@ -35,3 +35,21 @@ def format_markdown(result: QueryResult) -> str:
     sep = "| " + " | ".join("---" for _ in result.columns) + " |"
     body = ["| " + " | ".join(_cell(v) for v in r) + " |" for r in result.rows]
     return "\n".join([hdr, sep, *body])
+
+
+def format_csv(result: QueryResult) -> str:
+    buf = io.StringIO()
+    writer = csv.writer(buf)
+    if result.columns:
+        writer.writerow(result.columns)
+    for r in result.rows:
+        writer.writerow(["" if v is None else v for v in r])
+    return buf.getvalue().rstrip("\r\n")
+
+
+def format_json(result: QueryResult) -> str:
+    return json.dumps(result.as_dicts(), indent=2)
+
+
+def format_jsonl(result: QueryResult) -> str:
+    return "\n".join(json.dumps(d) for d in result.as_dicts())
