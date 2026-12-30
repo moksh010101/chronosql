@@ -77,3 +77,14 @@ register_scalar("CURRENT_TIMESTAMP", lambda: _datetime.now().isoformat(sep=" ", 
 register_scalar("YEAR", lambda s: None if s is None else int(str(s)[:4]))
 register_scalar("MONTH", lambda s: None if s is None else int(str(s)[5:7]))
 register_scalar("DAY", lambda s: None if s is None else int(str(s)[8:10]))
+
+
+def call_scalar(name: str, args: list[Any]) -> Any:
+    """Invoke a registered scalar SQL function by name."""
+    fn = SCALAR_FUNCTIONS.get(name.upper())
+    if fn is None:
+        raise ExecutionError(f"Unknown SQL function: {name}")
+    try:
+        return fn(*args)
+    except TypeError as exc:
+        raise ExecutionError(f"Invalid arguments for {name}: {exc}") from exc
