@@ -179,3 +179,22 @@ class Parser:
             limit=limit,
             offset=offset,
         )
+
+
+    def _parse_select_items(self) -> tuple[SelectItem, ...]:
+        items: list[SelectItem] = []
+        while True:
+            if self._cur().kind is TokenType.STAR:
+                self._advance()
+                items.append(SelectItem(expr=Star()))
+            else:
+                expr = self.parse_expr()
+                alias = None
+                if self._match_kw("AS"):
+                    alias = self._expect_ident()
+                elif self._cur().kind is TokenType.IDENT:
+                    alias = str(self._advance().value)
+                items.append(SelectItem(expr=expr, alias=alias))
+            if not self._match_type(TokenType.COMMA):
+                break
+        return tuple(items)
