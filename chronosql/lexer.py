@@ -82,3 +82,20 @@ class Lexer:
             else:
                 buf.append(ch)
         raise LexError("Unterminated string literal", pos=start, sql=self.sql)
+
+
+    def _read_quoted_ident(self, quote: str) -> Token:
+        start = self._pos()
+        self._advance()
+        buf: list[str] = []
+        while self.idx < self.n:
+            ch = self._advance()
+            if ch == quote:
+                if self._peek() == quote:
+                    buf.append(quote)
+                    self._advance()
+                    continue
+                text = "".join(buf)
+                return Token(TokenType.IDENT, text, f"{quote}{text}{quote}", start)
+            buf.append(ch)
+        raise LexError("Unterminated quoted identifier", pos=start, sql=self.sql)
