@@ -1,6 +1,9 @@
 """chronosql — zero-dependency embedded Python SQL engine."""
 
+from .csv_io import export_csv, import_csv
 from .database import Database
+from .profiler import QueryProfiler
+from .wal import WriteAheadLog
 from .errors import (
     ChronoSQLError,
     ConstraintError,
