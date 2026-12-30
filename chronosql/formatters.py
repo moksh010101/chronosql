@@ -26,3 +26,12 @@ def format_table(result: QueryResult) -> str:
     hdr = "| " + " | ".join(c.ljust(widths[i]) for i, c in enumerate(result.columns)) + " |"
     body = ["| " + " | ".join(r[i].ljust(widths[i]) for i in range(len(widths))) + " |" for r in str_rows]
     return "\n".join([sep, hdr, sep, *body, sep])
+
+
+def format_markdown(result: QueryResult) -> str:
+    if not result.columns:
+        return result.message or ""
+    hdr = "| " + " | ".join(result.columns) + " |"
+    sep = "| " + " | ".join("---" for _ in result.columns) + " |"
+    body = ["| " + " | ".join(_cell(v) for v in r) + " |" for r in result.rows]
+    return "\n".join([hdr, sep, *body])
