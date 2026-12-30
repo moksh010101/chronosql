@@ -30,3 +30,23 @@ class Param(Expr):
 @dataclass(frozen=True, slots=True)
 class Star(Expr):
     table: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class UnaryOp(Expr):
+    op: str
+    operand: Expr
+
+
+@dataclass(frozen=True, slots=True)
+class BinaryOp(Expr):
+    op: str
+    left: Expr
+    right: Expr
+
+
+@dataclass(frozen=True, slots=True)
+class FuncCall(Expr):
+    name: str
+    args: tuple[Expr, ...]
+    distinct: bool = False
