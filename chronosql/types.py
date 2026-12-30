@@ -53,3 +53,44 @@ def parse_datetime_str(value: str) -> str:
         return datetime.fromisoformat(cleaned).isoformat(sep=" ")
     except ValueError as exc:
         raise SQLTypeError(f"Invalid DATETIME literal: {value!r}") from exc
+
+
+def coerce_value(value: Any, target_type: str) -> Any:
+    """Coerce a Python value into the canonical representation for target_type."""
+    if value is None:
+        return None
+    norm = normalize_type(target_type)
+    if norm == "INTEGER":
+        if isinstance(value, bool):
+            return int(value)
+        if isinstance(value, (int, float)):
+            return int(value)
+        try:
+            return int(str(value).strip())
+        except ValueError as exc:
+            raise SQLTypeError(f"Cannot cast {value!r} to INTEGER") from exc
+    if norm == "REAL":
+        if isinstance(value, bool):
+            return float(int(value))
+        try:
+            return float(value)
+        except (TypeError, ValueError) as exc:
+            raise SQLTypeError(f"Cannot cast {value!r} to REAL") from exc
+    if norm == "TEXT":
+        return str(value)
+    if norm == "BOOLEAN":
+        if isinstance(value, bool):
+            return value
+        if isinstance(value, (int, float)):
+            return value != 0
+        s = str(value).strip().lower()
+        if s in ("true", "1", "yes", "t"):
+            return True
+        if s in ("false", "0", "no", "f"):
+            return False
+        raise SQLTypeError(f"Cannot cast {value!r} to BOOLEAN")
+    if norm == "DATE":
+        return parse_date_str(str(value))
+    if norm == "DATETIME":
+        return parse_datetime_str(str(value))
+    return value
