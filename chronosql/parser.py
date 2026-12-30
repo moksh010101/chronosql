@@ -129,3 +129,13 @@ class Parser:
         if tok.is_keyword("PRAGMA"):
             return self._parse_pragma()
         raise ParseError(f"Unexpected statement token: {tok.raw!r}", pos=tok.pos, sql=self.sql)
+
+
+    def _parse_set_op(self) -> Statement:
+        left: Statement = self._parse_select()
+        while self._cur().is_keyword("UNION", "INTERSECT", "EXCEPT"):
+            op = str(self._advance().value).upper()
+            all_rows = bool(self._match_kw("ALL"))
+            right = self._parse_select()
+            left = SetOpStmt(op=op, left=left, right=right, all_rows=all_rows)
+        return left
