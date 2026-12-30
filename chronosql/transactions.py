@@ -13,3 +13,13 @@ from .storage import Table
 class Savepoint:
     name: str
     snapshot: dict[str, dict[str, Any]]
+
+
+class TransactionManager:
+    """Coordinates BEGIN, COMMIT, ROLLBACK, SAVEPOINT, and RELEASE."""
+
+    def __init__(self) -> None:
+        self.active: bool = False
+        self.base_snapshot: dict[str, dict[str, Any]] | None = None
+        self.savepoints: list[Savepoint] = []
+        self.dirty: bool = False
