@@ -117,3 +117,15 @@ def sql_or(left: Any, right: Any) -> bool | None:
 def sql_not(val: Any) -> bool | None:
     """Three-valued SQL NOT."""
     return None if val is None else not bool(val)
+
+
+def compare_values(left: Any, right: Any) -> int | None:
+    """Compare two non-NULL SQL values returning -1, 0, 1, or None if either is NULL."""
+    if left is None or right is None:
+        return None
+    if isinstance(left, (int, float)) and isinstance(right, (int, float)) and not isinstance(left, bool) and not isinstance(right, bool):
+        return (left > right) - (left < right)
+    if isinstance(left, bool) and isinstance(right, bool):
+        return (int(left) > int(right)) - (int(left) < int(right))
+    ls, rs = str(left), str(right)
+    return (ls > rs) - (ls < rs)
