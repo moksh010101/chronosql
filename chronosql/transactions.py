@@ -52,3 +52,21 @@ class TransactionManager:
         self.base_snapshot = None
         self.savepoints.clear()
         self.dirty = False
+
+
+    def rollback(self, tables: dict[str, Table], savepoint_name: str | None = None) -> None:
+        if not self.active or self.base_snapshot is None:
+            raise TransactionError("No active transaction to roll back")
+        if savepoint_name is None:
+            self._restore(tables, self.base_snapshot)
+            self.active = False
+            self.base_snapshot = None
+            self.savepoints.clear()
+            self.dirty = False
+            return
+        for i in range(len(self.savepoints) - 1, -1, -1):
+            if self.savepoints[i].name.lower() == savepoint_name.lower():
+                self._restore(tables, self.savepoints[i].snapshot)
+                self.savepoints = self.savepoints[: i + 1]
+                return
+        raise TransactionError(f"Unknown savepoint: {savepoint_name}")
