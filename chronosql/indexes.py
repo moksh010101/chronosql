@@ -94,3 +94,17 @@ class SortedIndex:
         for i in range(start, end):
             out.extend(self._rows[i])
         return sorted(out)
+
+
+    def lookup_prefix(self, prefix: str) -> list[int]:
+        self._range_scans += 1
+        out: list[int] = []
+        low = sort_key(prefix)
+        idx = bisect.bisect_left(self._keys, low)
+        while idx < len(self._keys):
+            _, _, val = self._keys[idx]
+            if not isinstance(val, str) or not val.startswith(prefix):
+                break
+            out.extend(self._rows[idx])
+            idx += 1
+        return sorted(out)
