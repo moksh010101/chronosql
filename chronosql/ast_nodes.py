@@ -133,3 +133,25 @@ class JoinClause:
 class OrderItem:
     expr: Expr
     descending: bool = False
+
+
+@dataclass(frozen=True, slots=True)
+class SelectStmt(Statement):
+    items: tuple[SelectItem, ...]
+    distinct: bool = False
+    source: TableRef | None = None
+    joins: tuple[JoinClause, ...] = ()
+    where: Expr | None = None
+    group_by: tuple[Expr, ...] = ()
+    having: Expr | None = None
+    order_by: tuple[OrderItem, ...] = ()
+    limit: int | None = None
+    offset: int = 0
+
+
+@dataclass(frozen=True, slots=True)
+class SetOpStmt(Statement):
+    op: str
+    left: Statement
+    right: Statement
+    all_rows: bool = False
