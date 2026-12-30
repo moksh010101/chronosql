@@ -204,3 +204,43 @@ class CreateIndexStmt(Statement):
 class DropIndexStmt(Statement):
     name: str
     if_exists: bool = False
+
+
+@dataclass(frozen=True, slots=True)
+class InsertStmt(Statement):
+    table: str
+    columns: tuple[str, ...] | None
+    rows: tuple[tuple[Expr, ...], ...]
+    returning: tuple[SelectItem, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
+class UpdateStmt(Statement):
+    table: str
+    assignments: tuple[tuple[str, Expr], ...]
+    where: Expr | None = None
+    returning: tuple[SelectItem, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
+class DeleteStmt(Statement):
+    table: str
+    where: Expr | None = None
+    returning: tuple[SelectItem, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
+class TransactionStmt(Statement):
+    action: str
+    name: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class ExplainStmt(Statement):
+    statement: Statement
+
+
+@dataclass(frozen=True, slots=True)
+class PragmaStmt(Statement):
+    name: str
+    value: Any = None
