@@ -37,3 +37,16 @@ class TokenType(Enum):
     COMMA = auto()
     DOT = auto()
     SEMICOLON = auto()
+
+
+@dataclass(frozen=True, slots=True)
+class Token:
+    """Immutable lexical token with exact source position."""
+
+    kind: TokenType
+    value: object
+    raw: str
+    pos: SourcePos
+
+    def is_keyword(self, *names: str) -> bool:
+        return self.kind is TokenType.KEYWORD and str(self.value).upper() in {n.upper() for n in names}
