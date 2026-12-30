@@ -79,3 +79,26 @@ class LikeExpr(Expr):
     pattern: Expr
     case_insensitive: bool = False
     negated: bool = False
+
+
+@dataclass(frozen=True, slots=True)
+class CaseWhen(Expr):
+    whens: tuple[tuple[Expr, Expr], ...]
+    else_expr: Expr | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class CastExpr(Expr):
+    operand: Expr
+    target_type: str
+
+
+@dataclass(frozen=True, slots=True)
+class ExistsExpr(Expr):
+    subquery: SelectStmt
+    negated: bool = False
+
+
+@dataclass(frozen=True, slots=True)
+class SubqueryExpr(Expr):
+    subquery: SelectStmt
