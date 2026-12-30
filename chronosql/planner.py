@@ -39,3 +39,33 @@ def _flatten_and(expr: Expr | None) -> list[Expr]:
     if isinstance(expr, BinaryOp) and expr.op == "AND":
         return [*_flatten_and(expr.left), *_flatten_and(expr.right)]
     return [expr]
+
+
+def pick_index_hint(table: Table, where: Expr | None) -> IndexHint | None:
+    """Inspect conjunctive WHERE terms for a usable sorted index."""
+    for pred in _flatten_and(where):
+        if isinstance(pred, BinaryOp) and pred.op in ("=", "<", "<=", ">", ">="):
+            if isinstance(pred.left, ColumnRef) and isinstance(pred.right, Literal):
+                col = pred.left.name
+                val = pred.right.value
+                op = pred.op
+            elif isinstance(pred.right, ColumnRef) and isinstance(pred.left, Literal):
+                col = pred.right.name
+                val = pred.left.value
+                op = {"<": ">", "<=": ">=", ">": "<", ">=": "<=", "=": "="}[pred.op]
+            else:
+                continue
+            idx = table.find_index_for_column(col)
+            if idx is None or val is None:
+                continue
+            if op == "=":
+                return IndexHint(index_name=idx.name, column=idx.column, kind="eq", low=val)
+            if op in (">", ">="):
+                return IndexHint(index_name=idx.name, column=idx.column, kind="range", low=val, low_inclusive=(op == ">="))
+            return IndexHint(index_name=idx.name, column=idx.column, kind="range", high=val, high_inclusive=(op == "<="))
+        if isinstance(pred, BetweenExpr) and not pred.negated:
+            if isinstance(pred.operand, ColumnRef) and isinstance(pred.low, Literal) and isinstance(pred.high, Literal):
+                idx = table.find_index_for_column(pred.operand.name)
+                if idx is not None:
+                    return IndexHint(index_name=idx.name, column=idx.column, kind="range", low=pred.low.value, high=pred.high.value)
+    return None
