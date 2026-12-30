@@ -50,3 +50,32 @@ class FuncCall(Expr):
     name: str
     args: tuple[Expr, ...]
     distinct: bool = False
+
+
+@dataclass(frozen=True, slots=True)
+class IsNull(Expr):
+    operand: Expr
+    negated: bool = False
+
+
+@dataclass(frozen=True, slots=True)
+class InExpr(Expr):
+    operand: Expr
+    values: tuple[Expr, ...] | SelectStmt
+    negated: bool = False
+
+
+@dataclass(frozen=True, slots=True)
+class BetweenExpr(Expr):
+    operand: Expr
+    low: Expr
+    high: Expr
+    negated: bool = False
+
+
+@dataclass(frozen=True, slots=True)
+class LikeExpr(Expr):
+    operand: Expr
+    pattern: Expr
+    case_insensitive: bool = False
+    negated: bool = False
