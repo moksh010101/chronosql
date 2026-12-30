@@ -515,3 +515,59 @@ class Parser:
         if self._match_type(TokenType.PLUS):
             return self._parse_unary()
         return self._parse_primary()
+
+
+    def _parse_primary(self) -> Expr:
+        tok = self._cur()
+        if tok.kind in (TokenType.INT, TokenType.FLOAT, TokenType.STRING, TokenType.BOOL, TokenType.NULL):
+            self._advance()
+            return Literal(tok.value)
+        if tok.kind is TokenType.PARAM_Q:
+            self._advance()
+            key = self.param_idx
+            self.param_idx += 1
+            return Param(key)
+        if tok.kind is TokenType.PARAM_NAME:
+            self._advance()
+            return Param(str(tok.value))
+        if tok.is_keyword("CASE"):
+            return self._parse_case()
+        if tok.is_keyword("CAST"):
+            return self._parse_cast()
+        if tok.is_keyword("EXISTS"):
+            self._advance()
+            self._expect_type(TokenType.LPAREN, "(")
+            sub = self._parse_select()
+            self._expect_type(TokenType.RPAREN, ")")
+            return ExistsExpr(subquery=sub)
+        if tok.kind is TokenType.LPAREN:
+            self._advance()
+            if self._cur().is_keyword("SELECT"):
+                sub = self._parse_select()
+                self._expect_type(TokenType.RPAREN, ")")
+                return SubqueryExpr(subquery=sub)
+            expr = self.parse_expr()
+            self._expect_type(TokenType.RPAREN, ")")
+            return expr
+        if tok.kind in (TokenType.IDENT, TokenType.KEYWORD):
+            name = str(self._advance().value)
+            if self._match_type(TokenType.LPAREN):
+                distinct = bool(self._match_kw("DISTINCT"))
+                args: list[Expr] = []
+                if self._cur().kind is not TokenType.RPAREN:
+                    if self._cur().kind is TokenType.STAR:
+                        self._advance()
+                        args.append(Star())
+                    else:
+                        args.append(self.parse_expr())
+                        while self._match_type(TokenType.COMMA):
+                            args.append(self.parse_expr())
+                self._expect_type(TokenType.RPAREN, ")")
+                return FuncCall(name=name.upper(), args=tuple(args), distinct=distinct)
+            if self._match_type(TokenType.DOT):
+                if self._match_type(TokenType.STAR):
+                    return Star(table=name)
+                col = self._expect_ident()
+                return ColumnRef(name=col, table=name)
+            return ColumnRef(name=name)
+        raise ParseError(f"Unexpected expression token: {tok.raw!r}", pos=tok.pos, sql=self.sql)
