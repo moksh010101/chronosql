@@ -58,3 +58,27 @@ class Lexer:
                     raise LexError("Unterminated block comment", pos=start, sql=self.sql)
             else:
                 break
+
+
+    def _read_string(self, quote: str) -> Token:
+        start = self._pos()
+        self._advance()
+        buf: list[str] = []
+        raw_parts = [quote]
+        while self.idx < self.n:
+            ch = self._advance()
+            raw_parts.append(ch)
+            if ch == quote:
+                if self._peek() == quote:
+                    buf.append(quote)
+                    raw_parts.append(self._advance())
+                    continue
+                return Token(TokenType.STRING, "".join(buf), "".join(raw_parts), start)
+            if ch == "\\" and self.idx < self.n:
+                esc = self._advance()
+                raw_parts.append(esc)
+                mapping = {"n": "\n", "t": "\t", "r": "\r", "\\": "\\", "'": "'", '"': '"'}
+                buf.append(mapping.get(esc, esc))
+            else:
+                buf.append(ch)
+        raise LexError("Unterminated string literal", pos=start, sql=self.sql)
