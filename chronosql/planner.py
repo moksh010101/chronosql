@@ -31,3 +31,11 @@ class QueryPlan:
     filters: list[str] = field(default_factory=list)
     joins: list[str] = field(default_factory=list)
     pipeline: list[str] = field(default_factory=list)
+
+
+def _flatten_and(expr: Expr | None) -> list[Expr]:
+    if expr is None:
+        return []
+    if isinstance(expr, BinaryOp) and expr.op == "AND":
+        return [*_flatten_and(expr.left), *_flatten_and(expr.right)]
+    return [expr]
