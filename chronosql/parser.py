@@ -254,3 +254,36 @@ class Parser:
             if not self._match_type(TokenType.COMMA):
                 break
         return tuple(items)
+
+
+    def _parse_create(self) -> Statement:
+        self._expect_kw("CREATE")
+        if self._match_kw("TABLE"):
+            if_not_exists = False
+            if self._match_kw("IF"):
+                self._expect_kw("NOT")
+                self._expect_kw("EXISTS")
+                if_not_exists = True
+            name = self._expect_ident()
+            self._expect_type(TokenType.LPAREN, "(")
+            cols = [self._parse_column_def()]
+            while self._match_type(TokenType.COMMA):
+                if self._cur().kind is TokenType.RPAREN:
+                    break
+                cols.append(self._parse_column_def())
+            self._expect_type(TokenType.RPAREN, ")")
+            return CreateTableStmt(name=name, columns=tuple(cols), if_not_exists=if_not_exists)
+        unique = bool(self._match_kw("UNIQUE"))
+        self._expect_kw("INDEX")
+        if_not_exists = False
+        if self._match_kw("IF"):
+            self._expect_kw("NOT")
+            self._expect_kw("EXISTS")
+            if_not_exists = True
+        idx_name = self._expect_ident()
+        self._expect_kw("ON")
+        tbl_name = self._expect_ident()
+        self._expect_type(TokenType.LPAREN, "(")
+        col_name = self._expect_ident()
+        self._expect_type(TokenType.RPAREN, ")")
+        return CreateIndexStmt(name=idx_name, table=tbl_name, column=col_name, unique=unique, if_not_exists=if_not_exists)
