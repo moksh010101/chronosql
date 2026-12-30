@@ -108,3 +108,20 @@ class SortedIndex:
             out.extend(self._rows[idx])
             idx += 1
         return sorted(out)
+
+
+    def stats(self) -> IndexStats:
+        return IndexStats(
+            name=self.name,
+            table=self.table,
+            column=self.column,
+            unique=self.unique,
+            entries=sum(len(s) for s in self._rows),
+            distinct_keys=len(self._keys),
+            lookups=self._lookups,
+            range_scans=self._range_scans,
+        )
+
+    def clear(self) -> None:
+        self._keys.clear()
+        self._rows.clear()
