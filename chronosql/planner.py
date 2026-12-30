@@ -69,3 +69,29 @@ def pick_index_hint(table: Table, where: Expr | None) -> IndexHint | None:
                 if idx is not None:
                     return IndexHint(index_name=idx.name, column=idx.column, kind="range", low=pred.low.value, high=pred.high.value)
     return None
+
+
+def build_select_plan(stmt: SelectStmt, tables: dict[str, Table]) -> QueryPlan:
+    if stmt.source is None or stmt.source.subquery is not None:
+        return QueryPlan(table="<derived>", scan_type="SUBQUERY", estimated_rows=0, pipeline=["PROJECT"])
+    tbl = tables.get(stmt.source.name)
+    row_count = len(tbl.rows) if tbl is not None else 0
+    hint = pick_index_hint(tbl, stmt.where) if tbl is not None else None
+    scan = f"INDEX SCAN ({hint.index_name}: {hint.kind})" if hint else "SEQ SCAN"
+    est = 1 if (hint and hint.kind == "eq") else (max(1, row_count // 4) if hint else row_count)
+    pipeline = [scan]
+    for j in stmt.joins:
+        pipeline.append(f"{j.join_type} JOIN {j.table.name}")
+    if stmt.where is not None:
+        pipeline.append("FILTER")
+    if stmt.group_by:
+        pipeline.append("GROUP BY")
+    if stmt.having is not None:
+        pipeline.append("HAVING")
+    if stmt.distinct:
+        pipeline.append("DISTINCT")
+    if stmt.order_by:
+        pipeline.append("SORT")
+    if stmt.limit is not None or stmt.offset:
+        pipeline.append(f"LIMIT {stmt.limit} OFFSET {stmt.offset}")
+    return QueryPlan(table=stmt.source.name, scan_type=scan, estimated_rows=est, index_hint=hint, pipeline=pipeline)
