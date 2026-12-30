@@ -111,3 +111,31 @@ class Lexer:
             raise LexError("Invalid hexadecimal literal", pos=start, sql=self.sql)
         raw = "0x" + "".join(digits)
         return Token(TokenType.INT, int(raw, 16), raw, start)
+
+
+    def _read_number(self) -> Token:
+        start = self._pos()
+        if self._peek() == "0" and self._peek(1) in ("x", "X"):
+            return self._read_hex_number(start)
+        parts: list[str] = []
+        is_float = False
+        while self.idx < self.n and self._peek().isdigit():
+            parts.append(self._advance())
+        if self._peek() == "." and self._peek(1).isdigit():
+            is_float = True
+            parts.append(self._advance())
+            while self.idx < self.n and self._peek().isdigit():
+                parts.append(self._advance())
+        if self._peek() in ("e", "E"):
+            is_float = True
+            parts.append(self._advance())
+            if self._peek() in ("+", "-"):
+                parts.append(self._advance())
+            exp_digits = []
+            while self.idx < self.n and self._peek().isdigit():
+                exp_digits.append(self._advance())
+            if not exp_digits:
+                raise LexError("Invalid scientific notation exponent", pos=start, sql=self.sql)
+            parts.extend(exp_digits)
+        raw = "".join(parts)
+        return Token(TokenType.FLOAT if is_float else TokenType.INT, float(raw) if is_float else int(raw), raw, start)
