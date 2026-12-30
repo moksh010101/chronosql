@@ -153,3 +153,25 @@ class Table:
             raise
         self.rows[row_id] = new_row
         return dict(old), dict(new_row)
+
+
+    def delete(self, row_id: int) -> dict[str, Any]:
+        old = self.rows.pop(row_id)
+        for idx in self.indexes.values():
+            idx.remove(old.get(idx.column), row_id)
+        return dict(old)
+
+    def create_index(self, name: str, column: str, *, unique: bool = False) -> SortedIndex:
+        col = self.schema.get_column(column)
+        if name in self.indexes:
+            raise SchemaError(f"Index already exists: {name}")
+        idx = SortedIndex(name, self.schema.name, col.name, unique=unique)
+        for rid, row in self.rows.items():
+            idx.insert(row.get(col.name), rid)
+        self.indexes[name] = idx
+        return idx
+
+    def drop_index(self, name: str) -> None:
+        if name not in self.indexes:
+            raise SchemaError(f"Index does not exist: {name}")
+        del self.indexes[name]
