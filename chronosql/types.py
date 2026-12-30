@@ -140,3 +140,19 @@ def sort_key(val: Any) -> tuple[int, int, Any]:
     if isinstance(val, (int, float)):
         return (2, 0, float(val))
     return (3, 0, str(val))
+
+
+def sql_like_match(text: str, pattern: str, *, case_insensitive: bool = False) -> bool:
+    """Match SQL LIKE pattern (% and _ wildcards) against text."""
+    import re
+    out = ["^"]
+    for ch in pattern:
+        if ch == "%":
+            out.append(".*")
+        elif ch == "_":
+            out.append(".")
+        else:
+            out.append(re.escape(ch))
+    out.append("$")
+    flags = re.DOTALL | (re.IGNORECASE if case_insensitive else 0)
+    return re.match("".join(out), text, flags) is not None
