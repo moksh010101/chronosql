@@ -89,3 +89,24 @@ class Table:
             if col.primary_key or col.unique:
                 idx_name = f"__auto_{schema.name}_{col.name}"
                 self.indexes[idx_name] = SortedIndex(idx_name, schema.name, col.name, unique=True)
+
+
+    def _validate_and_coerce(self, values: dict[str, Any], *, is_insert: bool = True) -> dict[str, Any]:
+        row: dict[str, Any] = {}
+        for col in self.schema.columns:
+            if col.name in values:
+                val = values[col.name]
+            elif is_insert and col.auto_increment:
+                val = self.next_auto_inc.get(col.name, 1)
+                self.next_auto_inc[col.name] = val + 1
+            elif is_insert and col.has_default:
+                val = col.default
+            else:
+                val = None
+            val = coerce_value(val, normalize_type(col.data_type))
+            if is_insert and col.auto_increment and isinstance(val, int):
+                self.next_auto_inc[col.name] = max(self.next_auto_inc.get(col.name, 1), val + 1)
+            if (col.not_null or col.primary_key) and val is None:
+                raise ConstraintError(f"NOT NULL constraint failed: {self.schema.name}.{col.name}")
+            row[col.name] = val
+        return row
