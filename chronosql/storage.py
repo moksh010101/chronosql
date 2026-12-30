@@ -193,3 +193,31 @@ class Table:
             row[col.name] = col.default if col.has_default else None
         if col.primary_key or col.unique:
             self.create_index(f"__auto_{self.schema.name}_{col.name}", col.name, unique=True)
+
+
+    def snapshot(self) -> dict[str, Any]:
+        return {
+            "schema": self.schema.to_dict(),
+            "next_row_id": self.next_row_id,
+            "next_auto_inc": dict(self.next_auto_inc),
+            "rows": {str(k): dict(v) for k, v in self.rows.items()},
+            "indexes": [
+                {"name": idx.name, "column": idx.column, "unique": idx.unique}
+                for idx in self.indexes.values()
+                if not idx.name.startswith("__auto_")
+            ],
+        }
+
+    @classmethod
+    def from_snapshot(cls, data: dict[str, Any]) -> Table:
+        table = cls(TableSchema.from_dict(data["schema"]))
+        table.next_row_id = int(data["next_row_id"])
+        table.next_auto_inc = dict(data.get("next_auto_inc", {}))
+        for k, row in data["rows"].items():
+            rid = int(k)
+            table.rows[rid] = dict(row)
+            for idx in table.indexes.values():
+                idx.insert(row.get(idx.column), rid)
+        for idata in data.get("indexes", []):
+            table.create_index(idata["name"], idata["column"], unique=bool(idata["unique"]))
+        return table
