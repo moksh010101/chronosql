@@ -24,3 +24,17 @@ register_scalar("LTRIM", lambda s: None if s is None else str(s).lstrip())
 register_scalar("RTRIM", lambda s: None if s is None else str(s).rstrip())
 register_scalar("REPLACE", lambda s, old, new: None if s is None else str(s).replace(str(old), str(new)))
 register_scalar("REVERSE", lambda s: None if s is None else str(s)[::-1])
+
+
+def _substr(s: Any, start: int, length: int | None = None) -> str | None:
+    if s is None:
+        return None
+    text = str(s)
+    idx = max(0, int(start) - 1) if start >= 1 else max(0, len(text) + int(start))
+    return text[idx:] if length is None else text[idx : idx + max(0, int(length))]
+
+
+register_scalar("SUBSTR", _substr)
+register_scalar("SUBSTRING", _substr)
+register_scalar("CONCAT", lambda *args: "".join("" if a is None else str(a) for a in args))
+register_scalar("INSTR", lambda s, sub: None if s is None or sub is None else str(s).find(str(sub)) + 1)
