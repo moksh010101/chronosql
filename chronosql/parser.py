@@ -571,3 +571,31 @@ class Parser:
                 return ColumnRef(name=col, table=name)
             return ColumnRef(name=name)
         raise ParseError(f"Unexpected expression token: {tok.raw!r}", pos=tok.pos, sql=self.sql)
+
+
+    def _parse_case(self) -> CaseWhen:
+        self._expect_kw("CASE")
+        whens: list[tuple[Expr, Expr]] = []
+        while self._match_kw("WHEN"):
+            cond = self.parse_expr()
+            self._expect_kw("THEN")
+            res = self.parse_expr()
+            whens.append((cond, res))
+        else_expr = self.parse_expr() if self._match_kw("ELSE") else None
+        self._expect_kw("END")
+        return CaseWhen(whens=tuple(whens), else_expr=else_expr)
+
+    def _parse_cast(self) -> CastExpr:
+        self._expect_kw("CAST")
+        self._expect_type(TokenType.LPAREN, "(")
+        expr = self.parse_expr()
+        self._expect_kw("AS")
+        target = str(self._advance().value).upper()
+        self._expect_type(TokenType.RPAREN, ")")
+        return CastExpr(operand=expr, target_type=target)
+
+
+def parse_sql(sql: str) -> list[Statement]:
+    """Parse one or more semicolon-separated SQL statements."""
+    tokens = tokenize(sql)
+    return Parser(tokens, sql=sql).parse_statements()
