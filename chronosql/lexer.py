@@ -139,3 +139,21 @@ class Lexer:
             parts.extend(exp_digits)
         raw = "".join(parts)
         return Token(TokenType.FLOAT if is_float else TokenType.INT, float(raw) if is_float else int(raw), raw, start)
+
+
+    def _read_word(self) -> Token:
+        start = self._pos()
+        parts: list[str] = []
+        while self.idx < self.n and (self._peek().isalnum() or self._peek() == "_"):
+            parts.append(self._advance())
+        raw = "".join(parts)
+        upper = raw.upper()
+        if upper == "TRUE":
+            return Token(TokenType.BOOL, True, raw, start)
+        if upper == "FALSE":
+            return Token(TokenType.BOOL, False, raw, start)
+        if upper == "NULL":
+            return Token(TokenType.NULL, None, raw, start)
+        if upper in KEYWORDS:
+            return Token(TokenType.KEYWORD, upper, raw, start)
+        return Token(TokenType.IDENT, raw, raw, start)
