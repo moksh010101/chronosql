@@ -287,3 +287,45 @@ class Parser:
         col_name = self._expect_ident()
         self._expect_type(TokenType.RPAREN, ")")
         return CreateIndexStmt(name=idx_name, table=tbl_name, column=col_name, unique=unique, if_not_exists=if_not_exists)
+
+
+    def _parse_column_def(self) -> ColumnDef:
+        name = self._expect_ident()
+        dtype = str(self._advance().value).upper()
+        if self._match_type(TokenType.LPAREN):
+            while self._cur().kind not in (TokenType.RPAREN, TokenType.EOF):
+                self._advance()
+            self._expect_type(TokenType.RPAREN, ")")
+        pk = unique = not_null = auto_inc = False
+        default = check = None
+        while True:
+            if self._match_kw("PRIMARY"):
+                self._expect_kw("KEY")
+                pk = True
+            elif self._match_kw("UNIQUE"):
+                unique = True
+            elif self._match_kw("NOT"):
+                self._expect_kw("NULL")
+                not_null = True
+            elif self._match_kw("NULL"):
+                not_null = False
+            elif self._match_kw("AUTO_INCREMENT", "AUTOINCREMENT"):
+                auto_inc = True
+            elif self._match_kw("DEFAULT"):
+                default = self._parse_primary()
+            elif self._match_kw("CHECK"):
+                self._expect_type(TokenType.LPAREN, "(")
+                check = self.parse_expr()
+                self._expect_type(TokenType.RPAREN, ")")
+            else:
+                break
+        return ColumnDef(
+            name=name,
+            data_type=dtype,
+            primary_key=pk,
+            unique=unique,
+            not_null=not_null,
+            auto_increment=auto_inc,
+            default=default,
+            check=check,
+        )
