@@ -171,3 +171,39 @@ class Lexer:
             raise LexError("Expected parameter name after ':'", pos=start, sql=self.sql)
         name = "".join(parts)
         return Token(TokenType.PARAM_NAME, name, ":" + name, start)
+
+
+    def _read_symbol(self) -> Token:
+        start = self._pos()
+        two = self._peek() + self._peek(1)
+        two_map = {
+            "<=": TokenType.LTE,
+            ">=": TokenType.GTE,
+            "<>": TokenType.NEQ,
+            "!=": TokenType.NEQ,
+            "||": TokenType.CONCAT,
+        }
+        if two in two_map:
+            self._advance()
+            self._advance()
+            return Token(two_map[two], two, two, start)
+        ch = self._advance()
+        one_map = {
+            "+": TokenType.PLUS,
+            "-": TokenType.MINUS,
+            "*": TokenType.STAR,
+            "/": TokenType.SLASH,
+            "%": TokenType.PERCENT,
+            "=": TokenType.EQ,
+            "<": TokenType.LT,
+            ">": TokenType.GT,
+            "(": TokenType.LPAREN,
+            ")": TokenType.RPAREN,
+            ",": TokenType.COMMA,
+            ".": TokenType.DOT,
+            ";": TokenType.SEMICOLON,
+        }
+        kind = one_map.get(ch)
+        if kind is None:
+            raise LexError(f"Unexpected character: {ch!r}", pos=start, sql=self.sql)
+        return Token(kind, ch, ch, start)
