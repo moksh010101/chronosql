@@ -387,3 +387,26 @@ class Parser:
             if not self._match_type(TokenType.COMMA):
                 break
         return InsertStmt(table=table, columns=columns, rows=tuple(rows), returning=self._parse_returning())
+
+
+    def _parse_update(self) -> UpdateStmt:
+        self._expect_kw("UPDATE")
+        table = self._expect_ident()
+        self._expect_kw("SET")
+        assigns: list[tuple[str, Expr]] = []
+        while True:
+            col = self._expect_ident()
+            self._expect_type(TokenType.EQ, "=")
+            val = self.parse_expr()
+            assigns.append((col, val))
+            if not self._match_type(TokenType.COMMA):
+                break
+        where = self.parse_expr() if self._match_kw("WHERE") else None
+        return UpdateStmt(table=table, assignments=tuple(assigns), where=where, returning=self._parse_returning())
+
+    def _parse_delete(self) -> DeleteStmt:
+        self._expect_kw("DELETE")
+        self._expect_kw("FROM")
+        table = self._expect_ident()
+        where = self.parse_expr() if self._match_kw("WHERE") else None
+        return DeleteStmt(table=table, where=where, returning=self._parse_returning())
