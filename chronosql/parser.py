@@ -305,9 +305,10 @@ class Parser:
             elif self._match_kw("UNIQUE"):
                 unique = True
             elif self._match_kw("NOT"):
-                self._expect_kw("NULL")
+                if not self._match_type(TokenType.NULL):
+                    self._expect_kw("NULL")
                 not_null = True
-            elif self._match_kw("NULL"):
+            elif self._match_type(TokenType.NULL) or self._match_kw("NULL"):
                 not_null = False
             elif self._match_kw("AUTO_INCREMENT", "AUTOINCREMENT"):
                 auto_inc = True
@@ -462,7 +463,8 @@ class Parser:
         left = self._parse_add()
         if self._match_kw("IS"):
             neg = bool(self._match_kw("NOT"))
-            self._expect_kw("NULL")
+            if not self._match_type(TokenType.NULL):
+                self._expect_kw("NULL")
             return IsNull(operand=left, negated=neg)
         negated = bool(self._match_kw("NOT"))
         if self._match_kw("IN"):
