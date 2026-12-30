@@ -43,3 +43,21 @@ class ColumnSchema:
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> ColumnSchema:
         return cls(**data)
+
+
+@dataclass
+class TableSchema:
+    """Schema metadata for a database table."""
+
+    name: str
+    columns: list[ColumnSchema] = field(default_factory=list)
+
+    def column_names(self) -> list[str]:
+        return [c.name for c in self.columns]
+
+    def get_column(self, name: str) -> ColumnSchema:
+        lower = name.lower()
+        for col in self.columns:
+            if col.name.lower() == lower:
+                return col
+        raise SchemaError(f"Unknown column {name!r} on table {self.name!r}")
