@@ -129,3 +129,14 @@ def compare_values(left: Any, right: Any) -> int | None:
         return (int(left) > int(right)) - (int(left) < int(right))
     ls, rs = str(left), str(right)
     return (ls > rs) - (ls < rs)
+
+
+def sort_key(val: Any) -> tuple[int, int, Any]:
+    """Deterministic ORDER BY key placing NULLs first consistently."""
+    if val is None:
+        return (0, 0, "")
+    if isinstance(val, bool):
+        return (1, 0, int(val))
+    if isinstance(val, (int, float)):
+        return (2, 0, float(val))
+    return (3, 0, str(val))
