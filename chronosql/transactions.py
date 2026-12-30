@@ -23,3 +23,14 @@ class TransactionManager:
         self.base_snapshot: dict[str, dict[str, Any]] | None = None
         self.savepoints: list[Savepoint] = []
         self.dirty: bool = False
+
+
+    @staticmethod
+    def _capture(tables: dict[str, Table]) -> dict[str, dict[str, Any]]:
+        return {name: tbl.snapshot() for name, tbl in tables.items()}
+
+    @staticmethod
+    def _restore(tables: dict[str, Table], snap: dict[str, dict[str, Any]]) -> None:
+        tables.clear()
+        for name, tdata in snap.items():
+            tables[name] = Table.from_snapshot(tdata)
