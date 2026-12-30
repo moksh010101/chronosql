@@ -20,3 +20,17 @@ class IndexStats:
     distinct_keys: int
     lookups: int = 0
     range_scans: int = 0
+
+
+@dataclass
+class SortedIndex:
+    """In-memory sorted array index mapping comparable keys to row IDs."""
+
+    name: str
+    table: str
+    column: str
+    unique: bool = False
+    _keys: list[tuple[int, int, Any]] = field(default_factory=list)
+    _rows: list[set[int]] = field(default_factory=list)
+    _lookups: int = 0
+    _range_scans: int = 0
