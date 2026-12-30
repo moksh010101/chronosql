@@ -456,3 +456,40 @@ class Parser:
         if self._match_kw("NOT"):
             return UnaryOp("NOT", self._parse_not())
         return self._parse_comparison()
+
+
+    def _parse_comparison(self) -> Expr:
+        left = self._parse_add()
+        if self._match_kw("IS"):
+            neg = bool(self._match_kw("NOT"))
+            self._expect_kw("NULL")
+            return IsNull(operand=left, negated=neg)
+        negated = bool(self._match_kw("NOT"))
+        if self._match_kw("IN"):
+            self._expect_type(TokenType.LPAREN, "(")
+            if self._cur().is_keyword("SELECT"):
+                sub = self._parse_select()
+                self._expect_type(TokenType.RPAREN, ")")
+                return InExpr(operand=left, values=sub, negated=negated)
+            vals = [self.parse_expr()]
+            while self._match_type(TokenType.COMMA):
+                vals.append(self.parse_expr())
+            self._expect_type(TokenType.RPAREN, ")")
+            return InExpr(operand=left, values=tuple(vals), negated=negated)
+        if self._match_kw("BETWEEN"):
+            low = self._parse_add()
+            self._expect_kw("AND")
+            high = self._parse_add()
+            return BetweenExpr(operand=left, low=low, high=high, negated=negated)
+        if self._cur().is_keyword("LIKE", "ILIKE"):
+            kw = str(self._advance().value).upper()
+            pat = self._parse_add()
+            return LikeExpr(operand=left, pattern=pat, case_insensitive=(kw == "ILIKE"), negated=negated)
+        if negated:
+            raise ParseError("Expected IN, BETWEEN, or LIKE after NOT", pos=self._cur().pos, sql=self.sql)
+        if self._cur().kind in (TokenType.EQ, TokenType.NEQ, TokenType.LT, TokenType.LTE, TokenType.GT, TokenType.GTE):
+            op = str(self._advance().value)
+            if op == "<>":
+                op = "!="
+            return BinaryOp(op, left, self._parse_add())
+        return left
