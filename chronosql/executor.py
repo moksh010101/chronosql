@@ -126,3 +126,82 @@ class Executor:
         if isinstance(stmt, PragmaStmt):
             return self._exec_pragma(stmt)
         raise ExecutionError(f"Unsupported statement: {type(stmt).__name__}")
+
+
+    def _exec_create_table(self, stmt: CreateTableStmt) -> QueryResult:
+        if any(k.lower() == stmt.name.lower() for k in self.tables):
+            if stmt.if_not_exists:
+                return QueryResult(message=f"Table {stmt.name} already exists")
+            raise SchemaError(f"Table already exists: {stmt.name}")
+        cols: list[ColumnSchema] = []
+        for cd in stmt.columns:
+            has_def = cd.default is not None
+            def_val = self._eval(cd.default, {}) if has_def else None
+            cols.append(ColumnSchema(
+                name=cd.name,
+                data_type=normalize_type(cd.data_type),
+                primary_key=cd.primary_key,
+                unique=cd.unique,
+                not_null=cd.not_null,
+                auto_increment=cd.auto_increment,
+                default=def_val,
+                has_default=has_def,
+            ))
+        self.tables[stmt.name] = Table(TableSchema(name=stmt.name, columns=cols))
+        self.txn.mark_dirty()
+        return QueryResult(message=f"Created table {stmt.name}")
+
+    def _exec_drop_table(self, stmt: DropTableStmt) -> QueryResult:
+        for k in list(self.tables):
+            if k.lower() == stmt.name.lower():
+                del self.tables[k]
+                self.txn.mark_dirty()
+                return QueryResult(message=f"Dropped table {k}")
+        if stmt.if_exists:
+            return QueryResult(message=f"Table {stmt.name} does not exist")
+        raise SchemaError(f"Unknown table: {stmt.name}")
+
+    def _exec_alter_table(self, stmt: AlterTableStmt) -> QueryResult:
+        tbl = self._get_table(stmt.name)
+        if stmt.action == "ADD_COLUMN" and stmt.column is not None:
+            cd = stmt.column
+            has_def = cd.default is not None
+            def_val = self._eval(cd.default, {}) if has_def else None
+            tbl.add_column(ColumnSchema(
+                name=cd.name,
+                data_type=normalize_type(cd.data_type),
+                primary_key=cd.primary_key,
+                unique=cd.unique,
+                not_null=cd.not_null,
+                auto_increment=cd.auto_increment,
+                default=def_val,
+                has_default=has_def,
+            ))
+            self.txn.mark_dirty()
+            return QueryResult(message=f"Added column {cd.name}")
+        if stmt.action == "RENAME_TABLE" and stmt.new_name:
+            old_key = tbl.schema.name
+            tbl.schema.name = stmt.new_name
+            del self.tables[old_key]
+            self.tables[stmt.new_name] = tbl
+            self.txn.mark_dirty()
+            return QueryResult(message=f"Renamed table {old_key} to {stmt.new_name}")
+        raise ExecutionError(f"Unsupported ALTER TABLE action: {stmt.action}")
+
+    def _exec_create_index(self, stmt: CreateIndexStmt) -> QueryResult:
+        tbl = self._get_table(stmt.table)
+        if stmt.name in tbl.indexes and stmt.if_not_exists:
+            return QueryResult(message=f"Index {stmt.name} already exists")
+        tbl.create_index(stmt.name, stmt.column, unique=stmt.unique)
+        self.txn.mark_dirty()
+        return QueryResult(message=f"Created index {stmt.name}")
+
+    def _exec_drop_index(self, stmt: DropIndexStmt) -> QueryResult:
+        for tbl in self.tables.values():
+            if stmt.name in tbl.indexes:
+                tbl.drop_index(stmt.name)
+                self.txn.mark_dirty()
+                return QueryResult(message=f"Dropped index {stmt.name}")
+        if stmt.if_exists:
+            return QueryResult(message=f"Index {stmt.name} does not exist")
+        raise SchemaError(f"Unknown index: {stmt.name}")
