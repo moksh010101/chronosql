@@ -435,3 +435,24 @@ class Parser:
         if self._match_type(TokenType.EQ):
             val = self._advance().value
         return PragmaStmt(name=name, value=val)
+
+
+    def parse_expr(self) -> Expr:
+        return self._parse_or()
+
+    def _parse_or(self) -> Expr:
+        left = self._parse_and()
+        while self._match_kw("OR"):
+            left = BinaryOp("OR", left, self._parse_and())
+        return left
+
+    def _parse_and(self) -> Expr:
+        left = self._parse_not()
+        while self._match_kw("AND"):
+            left = BinaryOp("AND", left, self._parse_not())
+        return left
+
+    def _parse_not(self) -> Expr:
+        if self._match_kw("NOT"):
+            return UnaryOp("NOT", self._parse_not())
+        return self._parse_comparison()
