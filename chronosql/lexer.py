@@ -99,3 +99,15 @@ class Lexer:
                 return Token(TokenType.IDENT, text, f"{quote}{text}{quote}", start)
             buf.append(ch)
         raise LexError("Unterminated quoted identifier", pos=start, sql=self.sql)
+
+
+    def _read_hex_number(self, start: SourcePos) -> Token:
+        self._advance()  # 0
+        self._advance()  # x/X
+        digits: list[str] = []
+        while self.idx < self.n and self._peek() in "0123456789abcdefABCDEF":
+            digits.append(self._advance())
+        if not digits:
+            raise LexError("Invalid hexadecimal literal", pos=start, sql=self.sql)
+        raw = "0x" + "".join(digits)
+        return Token(TokenType.INT, int(raw, 16), raw, start)
