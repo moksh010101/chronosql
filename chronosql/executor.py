@@ -205,3 +205,54 @@ class Executor:
         if stmt.if_exists:
             return QueryResult(message=f"Index {stmt.name} does not exist")
         raise SchemaError(f"Unknown index: {stmt.name}")
+
+
+    def _exec_insert(self, stmt: InsertStmt) -> QueryResult:
+        tbl = self._get_table(stmt.table)
+        col_names = list(stmt.columns) if stmt.columns else tbl.schema.column_names()
+        returned_rows: list[dict[str, Any]] = []
+        for expr_row in stmt.rows:
+            if len(expr_row) != len(col_names):
+                raise ExecutionError(f"Expected {len(col_names)} values, got {len(expr_row)}")
+            values = {col: self._eval(expr, {}) for col, expr in zip(col_names, expr_row)}
+            _, inserted = tbl.insert(values)
+            returned_rows.append(inserted)
+        self.txn.mark_dirty()
+        if stmt.returning:
+            return self._project_returning(stmt.returning, returned_rows, tbl.schema.column_names())
+        return QueryResult(rowcount=len(returned_rows), message=f"Inserted {len(returned_rows)} row(s)")
+
+    def _exec_update(self, stmt: UpdateStmt) -> QueryResult:
+        tbl = self._get_table(stmt.table)
+        matched_ids = [rid for rid, row in tbl.rows.items() if stmt.where is None or self._eval(stmt.where, self._row_env(tbl.schema.name, row)) is True]
+        updated_rows: list[dict[str, Any]] = []
+        for rid in matched_ids:
+            env = self._row_env(tbl.schema.name, tbl.rows[rid])
+            updates = {col: self._eval(expr, env) for col, expr in stmt.assignments}
+            _, new_row = tbl.update(rid, updates)
+            updated_rows.append(new_row)
+        self.txn.mark_dirty()
+        if stmt.returning:
+            return self._project_returning(stmt.returning, updated_rows, tbl.schema.column_names())
+        return QueryResult(rowcount=len(updated_rows), message=f"Updated {len(updated_rows)} row(s)")
+
+    def _exec_delete(self, stmt: DeleteStmt) -> QueryResult:
+        tbl = self._get_table(stmt.table)
+        matched_ids = [rid for rid, row in tbl.rows.items() if stmt.where is None or self._eval(stmt.where, self._row_env(tbl.schema.name, row)) is True]
+        deleted_rows: list[dict[str, Any]] = []
+        for rid in matched_ids:
+            deleted_rows.append(tbl.delete(rid))
+        self.txn.mark_dirty()
+        if stmt.returning:
+            return self._project_returning(stmt.returning, deleted_rows, tbl.schema.column_names())
+        return QueryResult(rowcount=len(deleted_rows), message=f"Deleted {len(deleted_rows)} row(s)")
+
+    def _project_returning(self, items: tuple[SelectItem, ...], rows: list[dict[str, Any]], cols_all: list[str]) -> QueryResult:
+        cols: list[str] = []
+        if len(items) == 1 and isinstance(items[0].expr, Star):
+            cols = cols_all
+            out = [tuple(r.get(c) for c in cols) for r in rows]
+        else:
+            cols = [_expr_label(it, i) for i, it in enumerate(items)]
+            out = [tuple(self._eval(it.expr, r) for it in items) for r in rows]
+        return QueryResult(columns=cols, rows=out, rowcount=len(out))
