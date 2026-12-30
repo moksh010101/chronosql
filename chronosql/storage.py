@@ -110,3 +110,21 @@ class Table:
                 raise ConstraintError(f"NOT NULL constraint failed: {self.schema.name}.{col.name}")
             row[col.name] = val
         return row
+
+
+    def insert(self, values: dict[str, Any]) -> tuple[int, dict[str, Any]]:
+        row = self._validate_and_coerce(values, is_insert=True)
+        row_id = self.next_row_id
+        added: list[tuple[SortedIndex, Any]] = []
+        try:
+            for idx in self.indexes.values():
+                val = row.get(idx.column)
+                idx.insert(val, row_id)
+                added.append((idx, val))
+        except ConstraintError:
+            for idx, val in added:
+                idx.remove(val, row_id)
+            raise
+        self.rows[row_id] = row
+        self.next_row_id += 1
+        return row_id, dict(row)
